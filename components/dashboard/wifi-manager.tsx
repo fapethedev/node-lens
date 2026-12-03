@@ -17,7 +17,9 @@ import {
   Eye,
   EyeOff,
   Bookmark,
+  Plus,
 } from "lucide-react"
+import { Switch } from "@/components/ui/switch"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
@@ -62,9 +64,12 @@ export function WifiManager({
   const [search, setSearch] = React.useState("")
   const [bandFilter, setBandFilter] = React.useState<"all" | "2.4" | "5">("all")
 
-  // Modal de connexion
+  // Modal de connexion (réseau détecté ou SSID masqué)
   const [selectedNetwork, setSelectedNetwork] =
     React.useState<WifiNetwork | null>(null)
+  const [hiddenModalOpen, setHiddenModalOpen] = React.useState(false)
+  const [hiddenSsid, setHiddenSsid] = React.useState("")
+  const [pinBssid, setPinBssid] = React.useState(false)
   const [connectPassword, setConnectPassword] = React.useState("")
   const [showPassword, setShowPassword] = React.useState(false)
   const [connecting, setConnecting] = React.useState(false)
@@ -121,7 +126,10 @@ export function WifiManager({
 
   const handleConnect = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!selectedNetwork) return
+    const targetSsid = hiddenModalOpen
+      ? hiddenSsid.trim()
+      : selectedNetwork?.ssid
+    if (!targetSsid) return
 
     setConnecting(true)
     setConnectError(null)
@@ -131,8 +139,13 @@ export function WifiManager({
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          ssid: selectedNetwork.ssid,
+          ssid: targetSsid,
           password: connectPassword,
+          hidden: hiddenModalOpen,
+          bssid:
+            !hiddenModalOpen && pinBssid && selectedNetwork?.bssid
+              ? selectedNetwork.bssid
+              : undefined,
         }),
       })
 
@@ -143,12 +156,38 @@ export function WifiManager({
       }
 
       setSelectedNetwork(null)
+      setHiddenModalOpen(false)
+      setHiddenSsid("")
+      setPinBssid(false)
       setConnectPassword("")
       onStatusChange()
       fetchNetworks(true)
       fetchSaved()
     } catch {
       setConnectError("Erreur lors de la communication avec le service réseau")
+    } finally {
+      setConnecting(false)
+    }
+  }
+
+  const handleReconnectSaved = async (profileName: string) => {
+    setConnecting(true)
+    setScanError(null)
+    try {
+      const res = await fetch("/api/wifi/connect", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ssid: profileName, useSaved: true }),
+      })
+      const data = await res.json()
+      if (!res.ok) {
+        setScanError(data.error || "Impossible de réactiver ce profil")
+        return
+      }
+      onStatusChange()
+      fetchNetworks(false)
+    } catch {
+      setScanError("Erreur lors de la reconnexion au profil enregistré")
     } finally {
       setConnecting(false)
     }
@@ -331,18 +370,35 @@ export function WifiManager({
             </TabsTrigger>
           </TabsList>
 
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => fetchNetworks(true)}
-            disabled={scanning}
-            className="gap-1.5 self-start border-primary/30 text-xs hover:border-primary sm:self-auto"
-          >
-            <RefreshCw
-              className={`size-3.5 ${scanning ? "animate-spin text-primary" : ""}`}
-            />
-            {scanning ? "Scan en cours..." : "Actualiser les bornes"}
-          </Button>
+          <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                setSelectedNetwork(null)
+                setHiddenModalOpen(true)
+                setHiddenSsid("")
+                setConnectPassword("")
+                setConnectError(null)
+              }}
+              className="gap-1.5 border-border text-xs hover:border-primary"
+            >
+              <Plus className="size-3.5" />
+              SSID Masqué
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => fetchNetworks(true)}
+              disabled={scanning}
+              className="gap-1.5 border-primary/30 text-xs hover:border-primary"
+            >
+              <RefreshCw
+                className={`size-3.5 ${scanning ? "animate-spin text-primary" : ""}`}
+              />
+              {scanning ? "Scan en cours..." : "Actualiser les bornes"}
+            </Button>
+          </div>
         </div>
 
         {/* Available Networks List */}
@@ -524,20 +580,36 @@ export function WifiManager({
                     UUID: {conn.uuid}
                   </p>
                 </div>
-                <Button
-                  variant="ghost"
-                  size="icon-xs"
-                  onClick={() => handleForgetSaved(conn.uuid)}
-                  disabled={!isAuthenticated}
-                  title={
-                    !isAuthenticated
-                      ? "Déverrouillez le mode administrateur pour supprimer"
-                      : "Oublier ce réseau"
-                  }
-                  className="text-muted-foreground hover:text-destructive"
-                >
-                  <Trash2 className="size-3.5" />
-                </Button>
+                <div className="flex items-center gap-1.5">
+                  <Button
+                    variant="outline"
+                    size="xs"
+                    onClick={() => handleReconnectSaved(conn.name)}
+                    disabled={!isAuthenticated || connecting}
+                    title={
+                      !isAuthenticated
+                        ? "Déverrouillez le mode administrateur"
+                        : "Activer ce profil enregistré"
+                    }
+                    className="border-primary/30 text-xs text-primary hover:bg-primary/10"
+                  >
+                    Reconnecter
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="icon-xs"
+                    onClick={() => handleForgetSaved(conn.uuid)}
+                    disabled={!isAuthenticated}
+                    title={
+                      !isAuthenticated
+                        ? "Déverrouillez le mode administrateur pour supprimer"
+                        : "Oublier ce réseau"
+                    }
+                    className="text-muted-foreground hover:text-destructive"
+                  >
+                    <Trash2 className="size-3.5" />
+                  </Button>
+                </div>
               </div>
             ))}
           </div>
@@ -553,20 +625,28 @@ export function WifiManager({
         </TabsContent>
       </Tabs>
 
-      {/* Connect Modal Dialog */}
+      {/* Connect Modal Dialog (Standard or Hidden SSID) */}
       <Dialog
-        open={!!selectedNetwork}
-        onOpenChange={(open) => !open && setSelectedNetwork(null)}
+        open={!!selectedNetwork || hiddenModalOpen}
+        onOpenChange={(open) => {
+          if (!open) {
+            setSelectedNetwork(null)
+            setHiddenModalOpen(false)
+          }
+        }}
       >
         <DialogContent className="border-primary/20 bg-card sm:max-w-md">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 font-heading text-base text-primary">
               <Wifi className="size-4" />
-              Connexion au réseau : {selectedNetwork?.ssid}
+              {hiddenModalOpen
+                ? "Connexion à un réseau masqué"
+                : `Connexion au réseau : ${selectedNetwork?.ssid}`}
             </DialogTitle>
             <DialogDescription className="text-xs text-muted-foreground">
-              Sécurité détectée : {selectedNetwork?.security} (
-              {selectedNetwork?.frequency})
+              {hiddenModalOpen
+                ? "Saisissez le SSID exact du point d'accès caché et sa clé éventuelle."
+                : `Sécurité détectée : ${selectedNetwork?.security} (${selectedNetwork?.frequency})`}
             </DialogDescription>
           </DialogHeader>
 
@@ -587,10 +667,27 @@ export function WifiManager({
               </div>
             )}
 
-            {!(
-              selectedNetwork?.security.toLowerCase().includes("ouvert") ||
-              selectedNetwork?.security === ""
-            ) && (
+            {hiddenModalOpen && (
+              <div className="space-y-2">
+                <label className="text-xs font-medium tracking-wider text-muted-foreground uppercase">
+                  Nom du réseau caché (SSID)
+                </label>
+                <Input
+                  type="text"
+                  placeholder="Nom exact du réseau..."
+                  value={hiddenSsid}
+                  onChange={(e) => setHiddenSsid(e.target.value)}
+                  autoFocus
+                  className="border-primary/20 font-mono text-sm focus-visible:border-primary"
+                />
+              </div>
+            )}
+
+            {(hiddenModalOpen ||
+              !(
+                selectedNetwork?.security.toLowerCase().includes("ouvert") ||
+                selectedNetwork?.security === ""
+              )) && (
               <div className="space-y-2">
                 <label className="text-xs font-medium tracking-wider text-muted-foreground uppercase">
                   Mot de passe Wi-Fi (Clé WPA / WPA2 / WPA3)
@@ -598,10 +695,14 @@ export function WifiManager({
                 <div className="relative">
                   <Input
                     type={showPassword ? "text" : "password"}
-                    placeholder="Entrez la clé de sécurité..."
+                    placeholder={
+                      hiddenModalOpen
+                        ? "Laisser vide si réseau ouvert..."
+                        : "Entrez la clé de sécurité..."
+                    }
                     value={connectPassword}
                     onChange={(e) => setConnectPassword(e.target.value)}
-                    autoFocus
+                    autoFocus={!hiddenModalOpen}
                     className="border-primary/20 pr-9 font-mono text-sm focus-visible:border-primary"
                   />
                   <button
@@ -619,18 +720,39 @@ export function WifiManager({
               </div>
             )}
 
+            {!hiddenModalOpen && selectedNetwork?.bssid && (
+              <div className="flex items-center justify-between border border-border/50 bg-muted/30 p-2.5 text-xs">
+                <div>
+                  <span className="block font-medium text-foreground">
+                    Verrouiller sur ce BSSID
+                  </span>
+                  <span className="font-mono text-[10px] text-muted-foreground">
+                    {selectedNetwork.bssid}
+                  </span>
+                </div>
+                <Switch checked={pinBssid} onCheckedChange={setPinBssid} />
+              </div>
+            )}
+
             <DialogFooter className="gap-2 sm:gap-0">
               <Button
                 type="button"
                 variant="outline"
-                onClick={() => setSelectedNetwork(null)}
+                onClick={() => {
+                  setSelectedNetwork(null)
+                  setHiddenModalOpen(false)
+                }}
                 className="text-xs"
               >
                 Annuler
               </Button>
               <Button
                 type="submit"
-                disabled={connecting || !isAuthenticated}
+                disabled={
+                  connecting ||
+                  !isAuthenticated ||
+                  (hiddenModalOpen && !hiddenSsid.trim())
+                }
                 className="gap-1.5 text-xs"
               >
                 <Wifi className="size-3.5" />
