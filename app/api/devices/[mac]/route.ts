@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server"
-import { getDeviceByMac, updateDeviceInfo } from "@/lib/db"
+import { getDeviceByMac, updateDeviceInfo, deleteDeviceByMac } from "@/lib/db"
 import { macSchema, deviceUpdateSchema } from "@/lib/security/validator"
 import {
   checkAuth,
@@ -72,4 +72,28 @@ export async function PATCH(
   } catch {
     return NextResponse.json({ error: "Erreur serveur" }, { status: 500 })
   }
+}
+
+export async function DELETE(
+  req: NextRequest,
+  props: { params: Promise<{ mac: string }> }
+) {
+  if (!(await checkAuth(req))) {
+    return unauthorizedResponse(
+      "Authentification requise pour supprimer un appareil"
+    )
+  }
+
+  const params = await props.params
+  const parsedMac = macSchema.safeParse(params.mac)
+  if (!parsedMac.success) {
+    return NextResponse.json({ error: "Format MAC invalide" }, { status: 400 })
+  }
+
+  const deleted = deleteDeviceByMac(parsedMac.data)
+  if (!deleted) {
+    return NextResponse.json({ error: "Appareil non trouvé" }, { status: 404 })
+  }
+
+  return NextResponse.json({ success: true, mac: parsedMac.data })
 }
