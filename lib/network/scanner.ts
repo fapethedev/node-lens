@@ -5,6 +5,7 @@ import os from "node:os"
 import { getWifiStatus } from "./wifi"
 import { lookupVendor } from "./oui"
 import { resolveHostname } from "./dns"
+import { inferDeviceCategory } from "./device-category"
 import { resolveBinary } from "../system/binaries"
 import { expandCidrHosts, parseCidr } from "./cidr"
 import { listNetworkInterfaces } from "./interfaces"
@@ -299,11 +300,17 @@ export async function runAdaptiveNetworkScan(
   const hostMac = selectedIface?.mac || (await getInterfaceMac(iface))
   if (hostMac && hostIp) {
     const hostVendor = lookupVendor(hostMac)
+    const hostHostname = os.hostname() || null
+    const hostCategory = inferDeviceCategory({
+      vendor: hostVendor,
+      hostname: hostHostname,
+    })
     const { isNew, device } = upsertDiscoveredDevice({
       mac: hostMac,
       ip: hostIp,
-      hostname: os.hostname() || null,
+      hostname: hostHostname,
       vendor: hostVendor,
+      deviceType: hostCategory === "unknown" ? "computer" : hostCategory,
       isSelf: true,
     })
     discoveredDevices.push(device)
@@ -429,12 +436,18 @@ export async function runAdaptiveNetworkScan(
     const vendor = lookupVendor(n.mac)
     const hostname =
       n.hostname || nmapHostnames.get(n.ip) || (await resolveHostname(n.ip))
+    const deviceType = inferDeviceCategory({
+      vendor,
+      hostname,
+      isGateway: wifiStatus.gateway === n.ip,
+    })
 
     const { isNew, device } = upsertDiscoveredDevice({
       mac: n.mac,
       ip: n.ip,
       hostname,
       vendor,
+      deviceType,
     })
 
     discoveredDevices.push(device)

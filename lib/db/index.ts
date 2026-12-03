@@ -313,6 +313,7 @@ export function updateDeviceInfo(
     customName?: string | null
     notes?: string | null
     isKnown?: boolean
+    deviceType?: string | null
   }
 ): DeviceRecord | null {
   const db = getDatabase()
@@ -328,14 +329,16 @@ export function updateDeviceInfo(
   const newNotes = updates.notes !== undefined ? updates.notes : current.notes
   const newIsKnown =
     updates.isKnown !== undefined ? (updates.isKnown ? 1 : 0) : current.is_known
+  const newDeviceType =
+    updates.deviceType !== undefined ? updates.deviceType : current.device_type
 
   db.prepare(
     `
     UPDATE devices
-    SET custom_name = ?, notes = ?, is_known = ?
+    SET custom_name = ?, notes = ?, is_known = ?, device_type = ?
     WHERE mac = ?
   `
-  ).run(newCustomName, newNotes, newIsKnown, normalizedMac)
+  ).run(newCustomName, newNotes, newIsKnown, newDeviceType, normalizedMac)
 
   return getDeviceByMac(normalizedMac)
 }
