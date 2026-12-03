@@ -29,6 +29,8 @@ import {
 } from "@/components/ui/table"
 import { DeviceRecord } from "@/lib/db"
 import type { NetworkInterfaceInfo } from "@/lib/network/interfaces"
+import { RISKY_PORT_NUMBERS } from "@/lib/network/port-scanner"
+import { DeviceCategoryIcon } from "@/components/dashboard/device-category-icon"
 
 interface DeviceInventoryProps {
   devices: DeviceRecord[]
@@ -269,7 +271,7 @@ export function DeviceInventory({
               {filteredDevices.map((device) => {
                 const isOnline = device.status === "online"
                 const riskyPorts = device.open_ports?.filter((p) =>
-                  [21, 23, 445].includes(p.port)
+                  RISKY_PORT_NUMBERS.has(p.port)
                 )
 
                 return (
@@ -295,6 +297,10 @@ export function DeviceInventory({
                     {/* Device Name */}
                     <TableCell>
                       <div className="flex items-center gap-1.5 font-semibold text-foreground">
+                        <DeviceCategoryIcon
+                          category={device.device_type}
+                          className="size-3.5 shrink-0 text-primary/80"
+                        />
                         {device.custom_name ? (
                           <>
                             <Tag className="size-3 shrink-0 text-primary" />
@@ -424,7 +430,7 @@ export function DeviceInventory({
           {filteredDevices.map((device) => {
             const isOnline = device.status === "online"
             const riskyPorts = device.open_ports?.filter((p) =>
-              [21, 23, 445].includes(p.port)
+              RISKY_PORT_NUMBERS.has(p.port)
             )
 
             return (

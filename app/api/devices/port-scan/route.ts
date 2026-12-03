@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import { scanPorts } from "@/lib/network/port-scanner"
-import { savePortScanResults, getAllDevices } from "@/lib/db"
+import { inferDeviceCategory } from "@/lib/network/device-category"
+import { savePortScanResults, getAllDevices, updateDeviceInfo } from "@/lib/db"
 import { portScanRequestSchema } from "@/lib/security/validator"
 import { rateLimit, getClientKey } from "@/lib/security/rate-limiter"
 import { checkAuth, unauthorizedResponse } from "@/lib/security/auth"
@@ -35,22 +36,47 @@ export async function POST(req: NextRequest) {
       )
     }
 
-    const { ip, ports } = parsed.data
-    const openPorts = await scanPorts(ip, ports)
+    const { ip, profile, ports, grabBanners } = parsed.data
+    const openPorts = await scanPorts(ip, {
+      profile,
+      targetPorts: ports,
+      grabBanners,
+    })
 
     const all = getAllDevices()
     const matched = all.find((d) => d.ip === ip)
+    let newlyOpenedPorts: number[] = []
+
     if (matched) {
-      savePortScanResults(
+      const saved = savePortScanResults(
         matched.mac,
-        openPorts.map((p) => ({ port: p.port, service: p.service }))
+        openPorts.map((p) => ({
+          port: p.port,
+          service: p.service,
+          banner: p.banner || null,
+        }))
       )
+      newlyOpenedPorts = saved.newlyOpenedPorts
+
+      const updatedCategory = inferDeviceCategory({
+        vendor: matched.vendor,
+        hostname: matched.hostname,
+        openPorts: openPorts.map((p) => p.port),
+      })
+      if (
+        updatedCategory !== "unknown" &&
+        updatedCategory !== matched.device_type
+      ) {
+        updateDeviceInfo(matched.mac, { deviceType: updatedCategory })
+      }
     }
 
     return NextResponse.json({
       ip,
       mac: matched?.mac || null,
+      profile,
       openPorts,
+      newlyOpenedPorts,
       count: openPorts.length,
     })
   } catch (err: unknown) {

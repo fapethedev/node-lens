@@ -22,6 +22,7 @@ import {
 } from "@/components/ui/card"
 import { DeviceRecord } from "@/lib/db"
 import { ActiveWifiStatus } from "@/lib/network/wifi"
+import { RISKY_PORT_NUMBERS } from "@/lib/network/port-scanner"
 
 interface SecurityAuditProps {
   devices: DeviceRecord[]
@@ -36,7 +37,7 @@ export function SecurityAudit({
 }: SecurityAuditProps) {
   const untrustedDevices = devices.filter((d) => d.is_known === 0)
   const devicesWithRiskyPorts = devices.filter((d) =>
-    d.open_ports?.some((p) => [21, 23, 445].includes(p.port))
+    d.open_ports?.some((p) => RISKY_PORT_NUMBERS.has(p.port))
   )
 
   const isWifiEncrypted = Boolean(
@@ -244,7 +245,7 @@ export function SecurityAudit({
                   <div className="text-[11px] text-muted-foreground">
                     Ports vulnérables:{" "}
                     {d.open_ports
-                      ?.filter((p) => [21, 23, 445].includes(p.port))
+                      ?.filter((p) => RISKY_PORT_NUMBERS.has(p.port))
                       .map((p) => `${p.service} (${p.port})`)
                       .join(", ")}
                   </div>
