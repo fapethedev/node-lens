@@ -1,0 +1,467 @@
+"use client"
+
+import * as React from "react"
+import {
+  HardDrive,
+  Search,
+  ShieldAlert,
+  ShieldCheck,
+  Activity,
+  Copy,
+  Check,
+  ChevronRight,
+  Tag,
+  AlertTriangle,
+  LayoutGrid,
+  List,
+} from "lucide-react"
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { Badge } from "@/components/ui/badge"
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table"
+import { DeviceRecord } from "@/lib/db"
+
+interface DeviceInventoryProps {
+  devices: DeviceRecord[]
+  onSelectDevice: (device: DeviceRecord) => void
+  onTriggerScan: () => void
+  isScanning: boolean
+}
+
+export function DeviceInventory({
+  devices,
+  onSelectDevice,
+  onTriggerScan,
+  isScanning,
+}: DeviceInventoryProps) {
+  const [search, setSearch] = React.useState("")
+  const [filterMode, setFilterMode] = React.useState<
+    "all" | "online" | "untrusted" | "with_ports"
+  >("all")
+  const [viewMode, setViewMode] = React.useState<"table" | "cards">("table")
+  const [copiedMac, setCopiedMac] = React.useState<string | null>(null)
+
+  const copyToClipboard = (text: string, e: React.MouseEvent) => {
+    e.stopPropagation()
+    navigator.clipboard.writeText(text)
+    setCopiedMac(text)
+    setTimeout(() => setCopiedMac(null), 2000)
+  }
+
+  const filteredDevices = devices.filter((d) => {
+    const searchLower = search.toLowerCase()
+    const matchesSearch =
+      d.ip.toLowerCase().includes(searchLower) ||
+      d.mac.toLowerCase().includes(searchLower) ||
+      (d.hostname && d.hostname.toLowerCase().includes(searchLower)) ||
+      (d.custom_name && d.custom_name.toLowerCase().includes(searchLower)) ||
+      (d.vendor && d.vendor.toLowerCase().includes(searchLower))
+
+    if (!matchesSearch) return false
+
+    if (filterMode === "online") return d.status === "online"
+    if (filterMode === "untrusted") return d.is_known === 0
+    if (filterMode === "with_ports") return (d.open_ports?.length || 0) > 0
+
+    return true
+  })
+
+  const countUntrusted = devices.filter((d) => d.is_known === 0).length
+  const countOnline = devices.filter((d) => d.status === "online").length
+  const countWithPorts = devices.filter(
+    (d) => (d.open_ports?.length || 0) > 0
+  ).length
+
+  return (
+    <div className="space-y-4">
+      {/* Search & Filter Toolbar */}
+      <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="relative max-w-sm min-w-[240px]">
+            <Search className="absolute top-2.5 left-2.5 size-3.5 text-muted-foreground" />
+            <Input
+              type="text"
+              placeholder="Rechercher IP, MAC, nom, fabricant..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="h-9 border-primary/20 pl-8 font-mono text-xs"
+            />
+          </div>
+
+          {/* Quick Filter Pills */}
+          <div className="flex flex-wrap items-center gap-1.5">
+            <Button
+              variant={filterMode === "all" ? "default" : "outline"}
+              size="xs"
+              onClick={() => setFilterMode("all")}
+              className="text-xs"
+            >
+              Tous ({devices.length})
+            </Button>
+            <Button
+              variant={filterMode === "online" ? "default" : "outline"}
+              size="xs"
+              onClick={() => setFilterMode("online")}
+              className="text-xs"
+            >
+              En ligne ({countOnline})
+            </Button>
+            <Button
+              variant={filterMode === "untrusted" ? "default" : "outline"}
+              size="xs"
+              onClick={() => setFilterMode("untrusted")}
+              className={`text-xs ${
+                countUntrusted > 0 && filterMode !== "untrusted"
+                  ? "border-amber-500/50 text-amber-500"
+                  : ""
+              }`}
+            >
+              Non Approuvés ({countUntrusted})
+            </Button>
+            <Button
+              variant={filterMode === "with_ports" ? "default" : "outline"}
+              size="xs"
+              onClick={() => setFilterMode("with_ports")}
+              className="text-xs"
+            >
+              Ports Ouverts ({countWithPorts})
+            </Button>
+          </div>
+        </div>
+
+        {/* View mode toggle */}
+        <div className="flex items-center gap-1 self-end sm:self-auto">
+          <Button
+            variant={viewMode === "table" ? "secondary" : "ghost"}
+            size="icon-xs"
+            onClick={() => setViewMode("table")}
+            title="Vue Tableau"
+          >
+            <List className="size-3.5" />
+          </Button>
+          <Button
+            variant={viewMode === "cards" ? "secondary" : "ghost"}
+            size="icon-xs"
+            onClick={() => setViewMode("cards")}
+            title="Vue Cartes"
+          >
+            <LayoutGrid className="size-3.5" />
+          </Button>
+        </div>
+      </div>
+
+      {/* Untrusted devices warning banner */}
+      {countUntrusted > 0 && filterMode !== "untrusted" && (
+        <div className="flex items-center justify-between gap-3 border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-600 dark:text-amber-400">
+          <div className="flex items-center gap-2">
+            <AlertTriangle className="size-4 shrink-0" />
+            <span>
+              <strong>Alerte Cyber :</strong> {countUntrusted} appareil(s) non
+              identifié(s) ou inconnu(s) sur le réseau local.
+            </span>
+          </div>
+          <Button
+            size="xs"
+            variant="outline"
+            onClick={() => setFilterMode("untrusted")}
+            className="shrink-0 border-amber-500/40 text-[11px] text-amber-500 hover:bg-amber-500/10"
+          >
+            Filtrer ces appareils
+          </Button>
+        </div>
+      )}
+
+      {/* Table View */}
+      {viewMode === "table" && (
+        <div className="overflow-x-auto border border-border/70 bg-card">
+          <Table>
+            <TableHeader className="bg-muted/40">
+              <TableRow className="border-border/60 hover:bg-transparent">
+                <TableHead className="w-8 font-mono text-[11px] uppercase">
+                  État
+                </TableHead>
+                <TableHead className="font-mono text-[11px] uppercase">
+                  Appareil / Alias
+                </TableHead>
+                <TableHead className="font-mono text-[11px] uppercase">
+                  Adresse IP
+                </TableHead>
+                <TableHead className="font-mono text-[11px] uppercase">
+                  Adresse MAC / Fabricant
+                </TableHead>
+                <TableHead className="font-mono text-[11px] uppercase">
+                  Confiance
+                </TableHead>
+                <TableHead className="font-mono text-[11px] uppercase">
+                  Ports Détectés
+                </TableHead>
+                <TableHead className="text-right font-mono text-[11px] uppercase">
+                  Action
+                </TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {filteredDevices.map((device) => {
+                const isOnline = device.status === "online"
+                const riskyPorts = device.open_ports?.filter((p) =>
+                  [21, 23, 445].includes(p.port)
+                )
+
+                return (
+                  <TableRow
+                    key={device.mac}
+                    onClick={() => onSelectDevice(device)}
+                    className="cursor-pointer border-border/50 font-mono text-xs transition-colors hover:bg-primary/5"
+                  >
+                    {/* Status Dot */}
+                    <TableCell className="w-8">
+                      <div className="flex items-center justify-center">
+                        <span
+                          className={`size-2.5 rounded-full ${
+                            isOnline
+                              ? "bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.6)]"
+                              : "bg-muted-foreground/40"
+                          }`}
+                          title={isOnline ? "En ligne" : "Hors ligne"}
+                        />
+                      </div>
+                    </TableCell>
+
+                    {/* Device Name */}
+                    <TableCell>
+                      <div className="flex items-center gap-1.5 font-semibold text-foreground">
+                        {device.custom_name ? (
+                          <>
+                            <Tag className="size-3 shrink-0 text-primary" />
+                            <span>{device.custom_name}</span>
+                          </>
+                        ) : (
+                          <span>{device.hostname || "Hôte sans nom"}</span>
+                        )}
+                      </div>
+                      {device.custom_name && device.hostname && (
+                        <span className="block truncate text-[10px] text-muted-foreground">
+                          mDNS: {device.hostname}
+                        </span>
+                      )}
+                    </TableCell>
+
+                    {/* IP Address */}
+                    <TableCell>
+                      <span className="font-bold text-foreground">
+                        {device.ip}
+                      </span>
+                    </TableCell>
+
+                    {/* MAC & Vendor */}
+                    <TableCell>
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-muted-foreground">
+                          {device.mac}
+                        </span>
+                        <button
+                          onClick={(e) => copyToClipboard(device.mac, e)}
+                          title="Copier l'adresse MAC"
+                          className="text-muted-foreground hover:text-foreground"
+                        >
+                          {copiedMac === device.mac ? (
+                            <Check className="size-3 text-emerald-500" />
+                          ) : (
+                            <Copy className="size-3" />
+                          )}
+                        </button>
+                      </div>
+                      <Badge
+                        variant="secondary"
+                        className="mt-1 max-w-[160px] truncate text-[10px] font-normal"
+                      >
+                        {device.vendor || "Générique"}
+                      </Badge>
+                    </TableCell>
+
+                    {/* Trust status */}
+                    <TableCell>
+                      {device.is_known ? (
+                        <Badge
+                          variant="outline"
+                          className="gap-1 border-emerald-500/40 text-[10px] text-emerald-500"
+                        >
+                          <ShieldCheck className="size-3" />
+                          Approuvé
+                        </Badge>
+                      ) : (
+                        <Badge
+                          variant="destructive"
+                          className="gap-1 text-[10px]"
+                        >
+                          <ShieldAlert className="size-3" />
+                          Inconnu
+                        </Badge>
+                      )}
+                    </TableCell>
+
+                    {/* Open ports */}
+                    <TableCell>
+                      {device.open_ports && device.open_ports.length > 0 ? (
+                        <div className="flex flex-wrap items-center gap-1">
+                          <Badge
+                            variant={
+                              riskyPorts && riskyPorts.length > 0
+                                ? "destructive"
+                                : "default"
+                            }
+                            className="px-1.5 py-0 text-[10px]"
+                          >
+                            {device.open_ports.length} port(s)
+                          </Badge>
+                        </div>
+                      ) : (
+                        <span className="text-[11px] text-muted-foreground/60">
+                          —
+                        </span>
+                      )}
+                    </TableCell>
+
+                    {/* Action */}
+                    <TableCell className="text-right">
+                      <Button
+                        size="xs"
+                        variant="ghost"
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          onSelectDevice(device)
+                        }}
+                        className="gap-1 text-xs text-primary hover:bg-primary/10 hover:text-primary"
+                      >
+                        Inspecter
+                        <ChevronRight className="size-3" />
+                      </Button>
+                    </TableCell>
+                  </TableRow>
+                )
+              })}
+            </TableBody>
+          </Table>
+        </div>
+      )}
+
+      {/* Cards View */}
+      {viewMode === "cards" && (
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
+          {filteredDevices.map((device) => {
+            const isOnline = device.status === "online"
+            const riskyPorts = device.open_ports?.filter((p) =>
+              [21, 23, 445].includes(p.port)
+            )
+
+            return (
+              <div
+                key={device.mac}
+                onClick={() => onSelectDevice(device)}
+                className="flex cursor-pointer flex-col justify-between gap-3 border border-border/70 bg-card p-4 font-mono transition-all hover:border-primary/40"
+              >
+                <div className="space-y-2">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <span
+                        className={`size-2.5 shrink-0 rounded-full ${
+                          isOnline
+                            ? "bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.6)]"
+                            : "bg-muted-foreground/40"
+                        }`}
+                      />
+                      <h4 className="max-w-[180px] truncate text-sm font-bold text-foreground">
+                        {device.custom_name || device.hostname || device.ip}
+                      </h4>
+                    </div>
+
+                    {device.is_known ? (
+                      <Badge
+                        variant="outline"
+                        className="border-emerald-500/40 text-[10px] text-emerald-500"
+                      >
+                        Approuvé
+                      </Badge>
+                    ) : (
+                      <Badge variant="destructive" className="text-[10px]">
+                        Inconnu
+                      </Badge>
+                    )}
+                  </div>
+
+                  <div className="space-y-1 text-xs text-muted-foreground">
+                    <div className="flex justify-between">
+                      <span>IP:</span>
+                      <span className="font-bold text-foreground">
+                        {device.ip}
+                      </span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span>MAC:</span>
+                      <span>{device.mac}</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span>Fabricant:</span>
+                      <span className="max-w-[160px] truncate text-foreground">
+                        {device.vendor || "Générique"}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between border-t border-border/50 pt-2 text-xs">
+                  {device.open_ports && device.open_ports.length > 0 ? (
+                    <Badge
+                      variant={riskyPorts?.length ? "destructive" : "secondary"}
+                      className="text-[10px]"
+                    >
+                      {device.open_ports.length} port(s) ouvert(s)
+                    </Badge>
+                  ) : (
+                    <span className="text-[10px] text-muted-foreground">
+                      Aucun port scanné
+                    </span>
+                  )}
+
+                  <Button
+                    size="xs"
+                    variant="ghost"
+                    className="gap-1 text-xs text-primary"
+                  >
+                    Détails <ChevronRight className="size-3" />
+                  </Button>
+                </div>
+              </div>
+            )
+          })}
+        </div>
+      )}
+
+      {/* Empty State */}
+      {filteredDevices.length === 0 && (
+        <div className="border border-dashed border-border/60 py-12 text-center text-muted-foreground">
+          <HardDrive className="mx-auto mb-2 size-8 opacity-50" />
+          <p className="text-sm font-medium">
+            Aucun appareil trouvé avec les filtres sélectionnés.
+          </p>
+          <Button
+            size="sm"
+            onClick={onTriggerScan}
+            disabled={isScanning}
+            className="mt-3 gap-1.5 text-xs"
+          >
+            <Activity className="size-3.5" />
+            Lancer un scan réseau
+          </Button>
+        </div>
+      )}
+    </div>
+  )
+}
