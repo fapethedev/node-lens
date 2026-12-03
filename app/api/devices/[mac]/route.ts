@@ -1,0 +1,60 @@
+import { NextRequest, NextResponse } from "next/server"
+import { getDeviceByMac, updateDeviceInfo } from "@/lib/db"
+import { macSchema, deviceUpdateSchema } from "@/lib/security/validator"
+
+export async function GET(
+  _req: NextRequest,
+  props: { params: Promise<{ mac: string }> }
+) {
+  const params = await props.params
+  const parsedMac = macSchema.safeParse(params.mac)
+  if (!parsedMac.success) {
+    return NextResponse.json({ error: "Format MAC invalide" }, { status: 400 })
+  }
+
+  const device = getDeviceByMac(parsedMac.data)
+  if (!device) {
+    return NextResponse.json({ error: "Appareil non trouvé" }, { status: 404 })
+  }
+
+  return NextResponse.json(device)
+}
+
+export async function PATCH(
+  req: NextRequest,
+  props: { params: Promise<{ mac: string }> }
+) {
+  const params = await props.params
+  const parsedMac = macSchema.safeParse(params.mac)
+  if (!parsedMac.success) {
+    return NextResponse.json({ error: "Format MAC invalide" }, { status: 400 })
+  }
+
+  try {
+    const body = await req.json()
+    const parsed = deviceUpdateSchema.safeParse(body)
+    if (!parsed.success) {
+      return NextResponse.json(
+        { error: parsed.error.issues[0]?.message || "Données invalides" },
+        { status: 400 }
+      )
+    }
+
+    const updated = updateDeviceInfo(parsedMac.data, {
+      customName: parsed.data.customName,
+      notes: parsed.data.notes,
+      isKnown: parsed.data.isKnown,
+    })
+
+    if (!updated) {
+      return NextResponse.json(
+        { error: "Appareil non trouvé" },
+        { status: 404 }
+      )
+    }
+
+    return NextResponse.json(updated)
+  } catch {
+    return NextResponse.json({ error: "Erreur serveur" }, { status: 500 })
+  }
+}
