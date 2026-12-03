@@ -5,6 +5,7 @@ import os from "node:os"
 import { getWifiStatus } from "./wifi"
 import { lookupVendor } from "./oui"
 import { resolveHostname } from "./dns"
+import { resolveBinary } from "../system/binaries"
 import {
   upsertDiscoveredDevice,
   markOfflineDevicesExcept,
@@ -50,12 +51,7 @@ function generateIpRange(
 }
 
 async function hasNmap(): Promise<boolean> {
-  try {
-    await execFileAsync("/usr/bin/which", ["nmap"])
-    return true
-  } catch {
-    return false
-  }
+  return resolveBinary("nmap") !== null
 }
 
 async function pingHost(
@@ -64,12 +60,11 @@ async function pingHost(
   signal?: AbortSignal
 ): Promise<boolean> {
   if (signal?.aborted) return false
+  const pingBin = resolveBinary("ping") || "ping"
   try {
-    await execFileAsync(
-      "/usr/bin/ping",
-      ["-c", "1", "-W", String(timeoutSec), ip],
-      { signal }
-    )
+    await execFileAsync(pingBin, ["-c", "1", "-W", String(timeoutSec), ip], {
+      signal,
+    })
     return true
   } catch {
     return false
@@ -77,8 +72,9 @@ async function pingHost(
 }
 
 async function getInterfaceMac(iface: string): Promise<string | null> {
+  const ipBin = resolveBinary("ip") || "ip"
   try {
-    const { stdout } = await execFileAsync("/usr/bin/ip", [
+    const { stdout } = await execFileAsync(ipBin, [
       "-j",
       "link",
       "show",
@@ -106,12 +102,13 @@ async function getNeighborEntries(
   iface?: string
 ): Promise<{ ip: string; mac: string }[]> {
   const entries: { ip: string; mac: string }[] = []
+  const ipBin = resolveBinary("ip") || "ip"
   try {
     const args = ["-j", "neigh", "show"]
     if (iface) {
       args.push("dev", iface)
     }
-    const { stdout } = await execFileAsync("/usr/bin/ip", args)
+    const { stdout } = await execFileAsync(ipBin, args)
     const raw = JSON.parse(stdout) as {
       dst?: string
       lladdr?: string
@@ -225,8 +222,9 @@ export async function runAdaptiveNetworkScan(
       message: "Exécution du scan rapide nmap ARP/Ping...",
     })
     try {
+      const nmapBin = resolveBinary("nmap") || "nmap"
       await execFileAsync(
-        "/usr/bin/nmap",
+        nmapBin,
         ["-sn", `${wifiStatus.ip}/${wifiStatus.prefixLen}`],
         { signal }
       )

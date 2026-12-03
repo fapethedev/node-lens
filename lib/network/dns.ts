@@ -1,6 +1,7 @@
 import dns from "node:dns/promises"
 import { execFile } from "node:child_process"
 import { promisify } from "node:util"
+import { resolveBinary } from "../system/binaries"
 
 const execFileAsync = promisify(execFile)
 
@@ -10,7 +11,6 @@ const execFileAsync = promisify(execFile)
  * 2. mDNS via avahi-resolve (Linux)
  */
 export async function resolveHostname(ip: string): Promise<string | null> {
-  // 1. Essai DNS inverse classique avec timeout court (600ms)
   try {
     const reversePromise = dns.reverse(ip)
     const timeoutPromise = new Promise<never>((_, reject) =>
@@ -24,20 +24,21 @@ export async function resolveHostname(ip: string): Promise<string | null> {
     // Ignore et passe à la méthode suivante
   }
 
-  // 2. Essai mDNS via avahi-resolve avec AbortSignal timeout
+  const avahiBin = resolveBinary("avahi-resolve")
+  if (!avahiBin) {
+    return null
+  }
+
   try {
     const controller = new AbortController()
     const timer = setTimeout(() => controller.abort(), 600)
 
-    const { stdout } = await execFileAsync(
-      "/usr/bin/avahi-resolve",
-      ["-a", ip],
-      { signal: controller.signal }
-    )
+    const { stdout } = await execFileAsync(avahiBin, ["-a", ip], {
+      signal: controller.signal,
+    })
     clearTimeout(timer)
 
     if (stdout) {
-      // Format typique: "172.16.30.1\trouter.local"
       const parts = stdout.trim().split(/\s+/)
       if (parts.length >= 2 && parts[1]) {
         return parts[1]
