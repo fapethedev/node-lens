@@ -31,6 +31,7 @@ import { DeviceRecord } from "@/lib/db"
 import type { NetworkInterfaceInfo } from "@/lib/network/interfaces"
 import { RISKY_PORT_NUMBERS } from "@/lib/network/port-scanner"
 import { DeviceCategoryIcon } from "@/components/dashboard/device-category-icon"
+import { useI18n } from "@/lib/i18n/context"
 
 interface DeviceInventoryProps {
   devices: DeviceRecord[]
@@ -55,6 +56,7 @@ export function DeviceInventory({
   onTriggerScan,
   isScanning,
 }: DeviceInventoryProps) {
+  const { t } = useI18n()
   const [search, setSearch] = React.useState("")
   const [filterMode, setFilterMode] = React.useState<
     "all" | "online" | "untrusted" | "with_ports"
@@ -116,14 +118,16 @@ export function DeviceInventory({
         <div className="flex flex-wrap items-center gap-2 border border-border/60 bg-muted/20 p-2.5 text-xs">
           <div className="flex items-center gap-1.5 text-muted-foreground">
             <Network className="size-3.5 text-primary" />
-            <span className="tracking-wider uppercase">Cible de scan :</span>
+            <span className="tracking-wider uppercase">
+              {t.inventory.scanTarget}
+            </span>
           </div>
           <select
             value={selectedInterface}
             onChange={(e) => onSelectInterface?.(e.target.value)}
             className="h-8 border border-input bg-background px-2 font-mono text-xs focus-visible:ring-1 focus-visible:ring-primary focus-visible:outline-none"
           >
-            <option value="">Interface active (Auto)</option>
+            <option value="">{t.inventory.autoInterface}</option>
             {interfaces.map((iface) => (
               <option key={iface.name} value={iface.name}>
                 {iface.name} ({iface.type}
@@ -133,7 +137,7 @@ export function DeviceInventory({
           </select>
           <Input
             type="text"
-            placeholder="CIDR personnalisé (ex: 192.168.1.0/24)"
+            placeholder={t.inventory.cidrPlaceholder}
             value={customCidr}
             onChange={(e) => onCustomCidrChange?.(e.target.value)}
             className="h-8 max-w-[230px] border-input font-mono text-xs"
@@ -148,7 +152,7 @@ export function DeviceInventory({
             <Search className="absolute top-2.5 left-2.5 size-3.5 text-muted-foreground" />
             <Input
               type="text"
-              placeholder="Rechercher IP, MAC, nom, fabricant..."
+              placeholder={t.inventory.searchPlaceholder}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               className="h-9 border-primary/20 pl-8 font-mono text-xs"
@@ -163,7 +167,7 @@ export function DeviceInventory({
               onClick={() => setFilterMode("all")}
               className="text-xs"
             >
-              Tous ({devices.length})
+              {t.inventory.filterAll} ({devices.length})
             </Button>
             <Button
               variant={filterMode === "online" ? "default" : "outline"}
@@ -171,7 +175,7 @@ export function DeviceInventory({
               onClick={() => setFilterMode("online")}
               className="text-xs"
             >
-              En ligne ({countOnline})
+              {t.inventory.filterOnline} ({countOnline})
             </Button>
             <Button
               variant={filterMode === "untrusted" ? "default" : "outline"}
@@ -183,7 +187,7 @@ export function DeviceInventory({
                   : ""
               }`}
             >
-              Non Approuvés ({countUntrusted})
+              {t.inventory.filterUntrusted} ({countUntrusted})
             </Button>
             <Button
               variant={filterMode === "with_ports" ? "default" : "outline"}
@@ -191,7 +195,7 @@ export function DeviceInventory({
               onClick={() => setFilterMode("with_ports")}
               className="text-xs"
             >
-              Ports Ouverts ({countWithPorts})
+              {t.inventory.filterWithPorts} ({countWithPorts})
             </Button>
           </div>
         </div>
@@ -202,7 +206,7 @@ export function DeviceInventory({
             variant={viewMode === "table" ? "secondary" : "ghost"}
             size="icon-xs"
             onClick={() => setViewMode("table")}
-            title="Vue Tableau"
+            title={t.inventory.tableView}
           >
             <List className="size-3.5" />
           </Button>
@@ -210,7 +214,7 @@ export function DeviceInventory({
             variant={viewMode === "cards" ? "secondary" : "ghost"}
             size="icon-xs"
             onClick={() => setViewMode("cards")}
-            title="Vue Cartes"
+            title={t.inventory.cardsView}
           >
             <LayoutGrid className="size-3.5" />
           </Button>
@@ -223,8 +227,8 @@ export function DeviceInventory({
           <div className="flex items-center gap-2">
             <AlertTriangle className="size-4 shrink-0" />
             <span>
-              <strong>Alerte Cyber :</strong> {countUntrusted} appareil(s) non
-              identifié(s) ou inconnu(s) sur le réseau local.
+              <strong>{t.inventory.untrustedBannerTitle}</strong>{" "}
+              {countUntrusted} {t.inventory.untrustedBanner}
             </span>
           </div>
           <Button
@@ -233,7 +237,7 @@ export function DeviceInventory({
             onClick={() => setFilterMode("untrusted")}
             className="shrink-0 border-amber-500/40 text-[11px] text-amber-500 hover:bg-amber-500/10"
           >
-            Filtrer ces appareils
+            {t.inventory.filterUntrustedBtn}
           </Button>
         </div>
       )}
@@ -245,25 +249,25 @@ export function DeviceInventory({
             <TableHeader className="bg-muted/40">
               <TableRow className="border-border/60 hover:bg-transparent">
                 <TableHead className="w-8 font-mono text-[11px] uppercase">
-                  État
+                  {t.inventory.colState}
                 </TableHead>
                 <TableHead className="font-mono text-[11px] uppercase">
-                  Appareil / Alias
+                  {t.inventory.colDevice}
                 </TableHead>
                 <TableHead className="font-mono text-[11px] uppercase">
-                  Adresse IP
+                  {t.inventory.colIp}
                 </TableHead>
                 <TableHead className="font-mono text-[11px] uppercase">
-                  Adresse MAC / Fabricant
+                  {t.inventory.colMacVendor}
                 </TableHead>
                 <TableHead className="font-mono text-[11px] uppercase">
-                  Confiance
+                  {t.inventory.colTrust}
                 </TableHead>
                 <TableHead className="font-mono text-[11px] uppercase">
-                  Ports Détectés
+                  {t.inventory.colPorts}
                 </TableHead>
                 <TableHead className="text-right font-mono text-[11px] uppercase">
-                  Action
+                  {t.inventory.colAction}
                 </TableHead>
               </TableRow>
             </TableHeader>
@@ -289,7 +293,7 @@ export function DeviceInventory({
                               ? "bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.6)]"
                               : "bg-muted-foreground/40"
                           }`}
-                          title={isOnline ? "En ligne" : "Hors ligne"}
+                          title={isOnline ? t.common.online : t.common.offline}
                         />
                       </div>
                     </TableCell>
@@ -307,14 +311,14 @@ export function DeviceInventory({
                             <span>{device.custom_name}</span>
                           </>
                         ) : (
-                          <span>{device.hostname || "Hôte sans nom"}</span>
+                          <span>{device.hostname || t.common.unknownHost}</span>
                         )}
                         {device.is_self === 1 && (
                           <Badge
                             variant="outline"
                             className="border-primary/40 px-1 py-0 text-[9px] text-primary"
                           >
-                            CET HÔTE
+                            {t.common.thisHost}
                           </Badge>
                         )}
                       </div>
@@ -340,7 +344,7 @@ export function DeviceInventory({
                         </span>
                         <button
                           onClick={(e) => copyToClipboard(device.mac, e)}
-                          title="Copier l'adresse MAC"
+                          title={t.inventory.copyMac}
                           className="text-muted-foreground hover:text-foreground"
                         >
                           {copiedMac === device.mac ? (
@@ -354,7 +358,7 @@ export function DeviceInventory({
                         variant="secondary"
                         className="mt-1 max-w-[160px] truncate text-[10px] font-normal"
                       >
-                        {device.vendor || "Générique"}
+                        {device.vendor || t.common.genericVendor}
                       </Badge>
                     </TableCell>
 
@@ -366,7 +370,7 @@ export function DeviceInventory({
                           className="gap-1 border-emerald-500/40 text-[10px] text-emerald-500"
                         >
                           <ShieldCheck className="size-3" />
-                          Approuvé
+                          {t.common.approved}
                         </Badge>
                       ) : (
                         <Badge
@@ -374,7 +378,7 @@ export function DeviceInventory({
                           className="gap-1 text-[10px]"
                         >
                           <ShieldAlert className="size-3" />
-                          Inconnu
+                          {t.common.unknown}
                         </Badge>
                       )}
                     </TableCell>
@@ -391,7 +395,7 @@ export function DeviceInventory({
                             }
                             className="px-1.5 py-0 text-[10px]"
                           >
-                            {device.open_ports.length} port(s)
+                            {device.open_ports.length} {t.inventory.portsSuffix}
                           </Badge>
                         </div>
                       ) : (
@@ -412,7 +416,7 @@ export function DeviceInventory({
                         }}
                         className="gap-1 text-xs text-primary hover:bg-primary/10 hover:text-primary"
                       >
-                        Inspecter
+                        {t.common.inspect}
                         <ChevronRight className="size-3" />
                       </Button>
                     </TableCell>
@@ -459,11 +463,11 @@ export function DeviceInventory({
                         variant="outline"
                         className="border-emerald-500/40 text-[10px] text-emerald-500"
                       >
-                        Approuvé
+                        {t.common.approved}
                       </Badge>
                     ) : (
                       <Badge variant="destructive" className="text-[10px]">
-                        Inconnu
+                        {t.common.unknown}
                       </Badge>
                     )}
                   </div>
@@ -480,9 +484,9 @@ export function DeviceInventory({
                       <span>{device.mac}</span>
                     </div>
                     <div className="flex justify-between">
-                      <span>Fabricant:</span>
+                      <span>Vendor:</span>
                       <span className="max-w-[160px] truncate text-foreground">
-                        {device.vendor || "Générique"}
+                        {device.vendor || t.common.genericVendor}
                       </span>
                     </div>
                   </div>
@@ -494,11 +498,11 @@ export function DeviceInventory({
                       variant={riskyPorts?.length ? "destructive" : "secondary"}
                       className="text-[10px]"
                     >
-                      {device.open_ports.length} port(s) ouvert(s)
+                      {device.open_ports.length} {t.inventory.portsOpenSuffix}
                     </Badge>
                   ) : (
                     <span className="text-[10px] text-muted-foreground">
-                      Aucun port scanné
+                      {t.inventory.noPortsScanned}
                     </span>
                   )}
 
@@ -507,7 +511,7 @@ export function DeviceInventory({
                     variant="ghost"
                     className="gap-1 text-xs text-primary"
                   >
-                    Détails <ChevronRight className="size-3" />
+                    {t.common.details} <ChevronRight className="size-3" />
                   </Button>
                 </div>
               </div>
@@ -520,9 +524,7 @@ export function DeviceInventory({
       {filteredDevices.length === 0 && (
         <div className="border border-dashed border-border/60 py-12 text-center text-muted-foreground">
           <HardDrive className="mx-auto mb-2 size-8 opacity-50" />
-          <p className="text-sm font-medium">
-            Aucun appareil trouvé avec les filtres sélectionnés.
-          </p>
+          <p className="text-sm font-medium">{t.inventory.emptyState}</p>
           <Button
             size="sm"
             onClick={onTriggerScan}
@@ -530,7 +532,7 @@ export function DeviceInventory({
             className="mt-3 gap-1.5 text-xs"
           >
             <Activity className="size-3.5" />
-            Lancer un scan réseau
+            {t.inventory.runScanBtn}
           </Button>
         </div>
       )}

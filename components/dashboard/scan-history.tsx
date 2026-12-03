@@ -27,6 +27,7 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import type { ScanSessionRecord } from "@/lib/db"
+import { useI18n } from "@/lib/i18n/context"
 
 interface ScanHistoryProps {
   sessions: ScanSessionRecord[]
@@ -39,6 +40,7 @@ export function ScanHistory({
   onRefresh,
   loading = false,
 }: ScanHistoryProps) {
+  const { t } = useI18n()
   const triggerDownload = async (format: "json" | "csv" | "md") => {
     const res = await fetch(`/api/export?format=${format}`)
     if (!res.ok) return
@@ -61,11 +63,10 @@ export function ScanHistory({
         <CardHeader className="border-b border-border/40 pb-3">
           <CardTitle className="flex items-center gap-2 font-heading text-base text-foreground">
             <Download className="size-4 text-primary" />
-            Exportation de l&apos;Inventaire & Rapports d&apos;Audit
+            {t.history.exportTitle}
           </CardTitle>
           <CardDescription className="text-xs">
-            Générez un export local complet de vos équipements, ports ouverts et
-            contrôles de sécurité.
+            {t.history.exportDesc}
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-wrap gap-3 pt-4">
@@ -76,7 +77,7 @@ export function ScanHistory({
             className="gap-2 border-primary/30 text-xs hover:border-primary"
           >
             <FileSpreadsheet className="size-4 text-emerald-500" />
-            Exporter CSV (Tableur)
+            {t.history.exportCsv}
           </Button>
           <Button
             variant="outline"
@@ -85,7 +86,7 @@ export function ScanHistory({
             className="gap-2 border-primary/30 text-xs hover:border-primary"
           >
             <FileJson className="size-4 text-amber-500" />
-            Exporter JSON (Brut)
+            {t.history.exportJson}
           </Button>
           <Button
             variant="outline"
@@ -94,7 +95,7 @@ export function ScanHistory({
             className="gap-2 border-primary/30 text-xs hover:border-primary"
           >
             <FileText className="size-4 text-primary" />
-            Rapport Markdown (.md)
+            {t.history.exportMd}
           </Button>
         </CardContent>
       </Card>
@@ -106,11 +107,10 @@ export function ScanHistory({
             <div>
               <CardTitle className="flex items-center gap-2 font-heading text-base text-foreground">
                 <History className="size-4 text-primary" />
-                Historique des Sessions de Scan ({sessions.length})
+                {t.history.sessionsTitle} ({sessions.length})
               </CardTitle>
               <CardDescription className="text-xs">
-                Journal chronologique des découvertes réseau persisté dans
-                SQLite
+                {t.history.sessionsDesc}
               </CardDescription>
             </div>
             <Button
@@ -123,7 +123,7 @@ export function ScanHistory({
               <RefreshCw
                 className={`size-3.5 ${loading ? "animate-spin" : ""}`}
               />
-              Actualiser
+              {t.common.refresh}
             </Button>
           </div>
         </CardHeader>
@@ -134,19 +134,19 @@ export function ScanHistory({
                 <TableHeader className="bg-muted/40">
                   <TableRow className="border-border/60 hover:bg-transparent">
                     <TableHead className="font-mono text-[11px] uppercase">
-                      Date de début
+                      {t.history.colStart}
                     </TableHead>
                     <TableHead className="font-mono text-[11px] uppercase">
-                      Interface / CIDR
+                      {t.history.colIfaceCidr}
                     </TableHead>
                     <TableHead className="font-mono text-[11px] uppercase">
-                      Durée
+                      {t.history.colDuration}
                     </TableHead>
                     <TableHead className="font-mono text-[11px] uppercase">
-                      Appareils
+                      {t.history.colDevices}
                     </TableHead>
                     <TableHead className="font-mono text-[11px] uppercase">
-                      Nouveaux
+                      {t.history.colNew}
                     </TableHead>
                   </TableRow>
                 </TableHeader>
@@ -206,7 +206,7 @@ export function ScanHistory({
             </div>
           ) : (
             <p className="py-8 text-center text-xs text-muted-foreground italic">
-              Aucune session de scan enregistrée pour l&apos;instant.
+              {t.history.emptySessions}
             </p>
           )}
         </CardContent>

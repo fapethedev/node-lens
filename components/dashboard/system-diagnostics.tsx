@@ -21,8 +21,10 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog"
 import type { SystemDiagnostics } from "@/lib/system/binaries"
+import { useI18n } from "@/lib/i18n/context"
 
 export function SystemDiagnosticsModal() {
+  const { t } = useI18n()
   const [open, setOpen] = React.useState(false)
   const [data, setData] = React.useState<SystemDiagnostics | null>(null)
   const [loading, setLoading] = React.useState(false)
@@ -69,11 +71,10 @@ export function SystemDiagnosticsModal() {
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 font-heading text-base text-primary">
             <Terminal className="size-4" />
-            Diagnostic Système & Outils Réseau
+            {t.diagnostics.title}
           </DialogTitle>
           <DialogDescription className="text-xs text-muted-foreground">
-            Vérification des utilitaires Linux, capacités réseau et service
-            NetworkManager.
+            {t.diagnostics.desc}
           </DialogDescription>
         </DialogHeader>
 
@@ -88,7 +89,7 @@ export function SystemDiagnosticsModal() {
             <div className="grid grid-cols-2 gap-3 border border-border/60 bg-muted/30 p-3">
               <div>
                 <span className="block text-[10px] text-muted-foreground uppercase">
-                  Système Linux
+                  {t.diagnostics.osLabel}
                 </span>
                 <span className="font-semibold text-foreground">
                   {data.os.prettyName}
@@ -96,7 +97,7 @@ export function SystemDiagnosticsModal() {
               </div>
               <div>
                 <span className="block text-[10px] text-muted-foreground uppercase">
-                  Runtime Node.js
+                  {t.diagnostics.runtimeLabel}
                 </span>
                 <span className="font-semibold text-foreground">
                   {data.nodeVersion} {data.isRoot ? "(root)" : "(non-root)"}
@@ -104,7 +105,7 @@ export function SystemDiagnosticsModal() {
               </div>
               <div className="col-span-2 flex items-center justify-between border-t border-border/40 pt-2">
                 <span className="text-muted-foreground">
-                  Démon NetworkManager
+                  {t.diagnostics.nmLabel}
                 </span>
                 <Badge
                   variant={
@@ -116,14 +117,16 @@ export function SystemDiagnosticsModal() {
                       : ""
                   }
                 >
-                  {data.networkManagerRunning ? "ACTIF" : "INACTIF"}
+                  {data.networkManagerRunning
+                    ? t.diagnostics.active
+                    : t.diagnostics.inactive}
                 </Badge>
               </div>
             </div>
 
             <div className="space-y-2">
               <h4 className="font-heading text-xs font-semibold text-foreground uppercase">
-                Binaires détectés
+                {t.diagnostics.binariesTitle}
               </h4>
               {data.binaries.map((bin) => (
                 <div
@@ -146,7 +149,9 @@ export function SystemDiagnosticsModal() {
                         variant="secondary"
                         className="px-1.5 py-0 text-[10px]"
                       >
-                        {bin.required ? "Requis" : "Optionnel"}
+                        {bin.required
+                          ? t.diagnostics.required
+                          : t.diagnostics.optional}
                       </Badge>
                     </div>
                     <p className="mt-0.5 truncate text-[11px] text-muted-foreground">
@@ -176,13 +181,13 @@ export function SystemDiagnosticsModal() {
 
             <div className="space-y-2 border border-border/60 bg-muted/20 p-3">
               <div className="text-[11px] font-semibold text-foreground uppercase">
-                Commandes d&apos;installation ({data.installHints.distroLabel})
+                {t.diagnostics.installTitle} ({data.installHints.distroLabel})
               </div>
               <pre className="overflow-x-auto bg-background p-2 text-[11px] text-primary">
                 {data.installHints.packagesCommand}
               </pre>
               <div className="text-[10px] text-muted-foreground">
-                Capabilities sans root (optionnel) :
+                {t.diagnostics.capsHint}
               </div>
               <pre className="overflow-x-auto bg-background p-2 text-[11px] text-muted-foreground">
                 {data.installHints.capabilitiesCommand}
@@ -202,7 +207,7 @@ export function SystemDiagnosticsModal() {
             <RefreshCw
               className={`size-3.5 ${loading ? "animate-spin" : ""}`}
             />
-            Actualiser
+            {t.common.refresh}
           </Button>
           <Button
             variant="outline"
@@ -210,7 +215,7 @@ export function SystemDiagnosticsModal() {
             onClick={() => setOpen(false)}
             className="text-xs"
           >
-            Fermer
+            {t.common.close}
           </Button>
         </DialogFooter>
       </DialogContent>

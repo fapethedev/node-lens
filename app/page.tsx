@@ -13,9 +13,11 @@ import { DeviceDetailModal } from "@/components/dashboard/device-detail-modal"
 import { ActiveWifiStatus } from "@/lib/network/wifi"
 import type { NetworkInterfaceInfo } from "@/lib/network/interfaces"
 import type { WatchdogStatus } from "@/lib/network/watchdog"
+import { useI18n } from "@/lib/i18n/context"
 import { DeviceRecord, ScanSessionRecord } from "@/lib/db"
 
 export default function NodeLensDashboard() {
+  const { t } = useI18n()
   const [wifiStatus, setWifiStatus] = React.useState<ActiveWifiStatus | null>(
     null
   )
@@ -329,7 +331,7 @@ export default function NodeLensDashboard() {
                 className="flex items-center gap-2 rounded-none border-b-2 border-transparent px-3 py-2 font-heading text-xs font-semibold tracking-wider uppercase data-[state=active]:border-primary data-[state=active]:bg-primary/10"
               >
                 <HardDrive className="size-4 text-primary" />
-                <span>Inventaire Appareils</span>
+                <span>{t.tabs.devices}</span>
                 <Badge
                   variant="secondary"
                   className="px-1.5 py-0 font-mono text-[10px]"
@@ -343,7 +345,7 @@ export default function NodeLensDashboard() {
                 className="flex items-center gap-2 rounded-none border-b-2 border-transparent px-3 py-2 font-heading text-xs font-semibold tracking-wider uppercase data-[state=active]:border-primary data-[state=active]:bg-primary/10"
               >
                 <Wifi className="size-4 text-primary" />
-                <span>Réseaux Wi-Fi</span>
+                <span>{t.tabs.wifi}</span>
                 {wifiStatus?.connected && (
                   <span className="size-2 animate-pulse rounded-full bg-emerald-500" />
                 )}
@@ -354,7 +356,7 @@ export default function NodeLensDashboard() {
                 className="flex items-center gap-2 rounded-none border-b-2 border-transparent px-3 py-2 font-heading text-xs font-semibold tracking-wider uppercase data-[state=active]:border-primary data-[state=active]:bg-primary/10"
               >
                 <ShieldAlert className="size-4 text-amber-500" />
-                <span>Audit Cyber & Alertes</span>
+                <span>{t.tabs.security}</span>
                 {untrustedCount > 0 && (
                   <Badge
                     variant="destructive"
@@ -371,7 +373,7 @@ export default function NodeLensDashboard() {
                 className="flex items-center gap-2 rounded-none border-b-2 border-transparent px-3 py-2 font-heading text-xs font-semibold tracking-wider uppercase data-[state=active]:border-primary data-[state=active]:bg-primary/10"
               >
                 <History className="size-4 text-primary" />
-                <span>Historique & Exports</span>
+                <span>{t.tabs.history}</span>
               </TabsTrigger>
             </TabsList>
           </div>
@@ -437,10 +439,10 @@ export default function NodeLensDashboard() {
         <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-2 sm:flex-row">
           <div className="flex items-center gap-2">
             <Terminal className="size-3.5 text-primary" />
-            <span>NodeLens — Surveillance Réseau Locale & Audit Cyber</span>
+            <span>{t.header.footerLeft}</span>
           </div>
           <div className="font-mono text-[11px] text-muted-foreground/80">
-            Next.js 16 • React 19 • NetworkManager (nmcli) • SQLite WAL
+            {t.header.footerRight}
           </div>
         </div>
       </footer>

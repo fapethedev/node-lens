@@ -23,6 +23,7 @@ import {
 import { DeviceRecord } from "@/lib/db"
 import { ActiveWifiStatus } from "@/lib/network/wifi"
 import { RISKY_PORT_NUMBERS } from "@/lib/network/port-scanner"
+import { useI18n } from "@/lib/i18n/context"
 
 interface SecurityAuditProps {
   devices: DeviceRecord[]
@@ -35,6 +36,7 @@ export function SecurityAudit({
   wifiStatus,
   onSelectDevice,
 }: SecurityAuditProps) {
+  const { t } = useI18n()
   const untrustedDevices = devices.filter((d) => d.is_known === 0)
   const devicesWithRiskyPorts = devices.filter((d) =>
     d.open_ports?.some((p) => RISKY_PORT_NUMBERS.has(p.port))
@@ -58,7 +60,7 @@ export function SecurityAudit({
         <Card className="border-border/60 bg-card">
           <CardHeader className="pb-2">
             <CardDescription className="font-mono text-xs tracking-wider uppercase">
-              Appareils Découverts
+              {t.audit.discoveredTitle}
             </CardDescription>
             <CardTitle className="flex items-center justify-between font-mono text-2xl font-bold text-foreground">
               <span>{devices.length}</span>
@@ -66,7 +68,7 @@ export function SecurityAudit({
             </CardTitle>
           </CardHeader>
           <CardContent className="text-[11px] text-muted-foreground">
-            Inventoriés dans la base SQLite locale
+            {t.audit.discoveredDesc}
           </CardContent>
         </Card>
 
@@ -76,7 +78,7 @@ export function SecurityAudit({
         >
           <CardHeader className="pb-2">
             <CardDescription className="font-mono text-xs tracking-wider uppercase">
-              Appareils Non Approuvés
+              {t.audit.untrustedTitle}
             </CardDescription>
             <CardTitle className="flex items-center justify-between font-mono text-2xl font-bold text-amber-500">
               <span>{untrustedDevices.length}</span>
@@ -85,8 +87,8 @@ export function SecurityAudit({
           </CardHeader>
           <CardContent className="text-[11px] text-muted-foreground">
             {untrustedDevices.length > 0
-              ? "Nouveaux équipements à vérifier ou approuver"
-              : "Tous les appareils sont reconnus"}
+              ? t.audit.untrustedSome
+              : t.audit.untrustedNone}
           </CardContent>
         </Card>
 
@@ -96,7 +98,7 @@ export function SecurityAudit({
         >
           <CardHeader className="pb-2">
             <CardDescription className="font-mono text-xs tracking-wider uppercase">
-              Ports Critiques Ouverts
+              {t.audit.riskyPortsTitle}
             </CardDescription>
             <CardTitle className="flex items-center justify-between font-mono text-2xl font-bold text-rose-500">
               <span>{devicesWithRiskyPorts.length}</span>
@@ -104,7 +106,7 @@ export function SecurityAudit({
             </CardTitle>
           </CardHeader>
           <CardContent className="text-[11px] text-muted-foreground">
-            Services non chiffrés (Telnet 23, FTP 21, SMB)
+            {t.audit.riskyPortsDesc}
           </CardContent>
         </Card>
 
@@ -112,7 +114,7 @@ export function SecurityAudit({
         <Card className="border-border/60 bg-card">
           <CardHeader className="pb-2">
             <CardDescription className="font-mono text-xs tracking-wider uppercase">
-              Services Actifs
+              {t.audit.activeServicesTitle}
             </CardDescription>
             <CardTitle className="flex items-center justify-between font-mono text-2xl font-bold text-foreground">
               <span>{totalOpenPorts}</span>
@@ -120,7 +122,7 @@ export function SecurityAudit({
             </CardTitle>
           </CardHeader>
           <CardContent className="text-[11px] text-muted-foreground">
-            Ports TCP détectés sur l'ensemble du réseau
+            {t.audit.activeServicesDesc}
           </CardContent>
         </Card>
       </div>
@@ -132,11 +134,10 @@ export function SecurityAudit({
           <CardHeader className="border-b border-border/40 pb-3">
             <CardTitle className="flex items-center gap-2 font-heading text-sm font-semibold text-foreground">
               <ShieldAlert className="size-4 text-amber-500" />
-              Surveillance des Nouveaux Appareils ({untrustedDevices.length})
+              {t.audit.untrustedFeedTitle} ({untrustedDevices.length})
             </CardTitle>
             <CardDescription className="text-xs">
-              Équipements détectés sur le réseau Wi-Fi n'ayant pas encore été
-              validés par l'administrateur
+              {t.audit.untrustedFeedDesc}
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-2.5 pt-4">
@@ -154,7 +155,7 @@ export function SecurityAudit({
                     IP: {d.ip} • MAC: {d.mac}
                   </div>
                   <div className="mt-0.5 text-[10px] text-amber-500/90">
-                    Fabricant: {d.vendor || "Inconnu"}
+                    {d.vendor || t.common.unknown}
                   </div>
                 </div>
 
@@ -163,7 +164,7 @@ export function SecurityAudit({
                   variant="outline"
                   className="shrink-0 gap-1 border-amber-500/40 text-xs text-amber-500"
                 >
-                  Inspecter
+                  {t.common.inspect}
                   <ChevronRight className="size-3" />
                 </Button>
               </div>
@@ -172,10 +173,7 @@ export function SecurityAudit({
             {untrustedDevices.length === 0 && (
               <div className="flex flex-col items-center gap-2 py-6 text-center text-xs text-muted-foreground">
                 <CheckCircle2 className="size-6 text-emerald-500" />
-                <p>
-                  Aucun appareil suspect ou inconnu. Tous les équipements sont
-                  approuvés.
-                </p>
+                <p>{t.audit.allTrustedMsg}</p>
               </div>
             )}
           </CardContent>
@@ -186,11 +184,10 @@ export function SecurityAudit({
           <CardHeader className="border-b border-border/40 pb-3">
             <CardTitle className="flex items-center gap-2 font-heading text-sm font-semibold text-foreground">
               <AlertTriangle className="size-4 text-rose-500" />
-              Évaluation des Risques & Vulnérabilités Réseau
+              {t.audit.riskEvalTitle}
             </CardTitle>
             <CardDescription className="text-xs">
-              Diagnostics sur les flux de communication et la sécurité des
-              protocoles
+              {t.audit.riskEvalDesc}
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-3 pt-4">
@@ -204,12 +201,12 @@ export function SecurityAudit({
                 )}
                 <div>
                   <div className="font-bold text-foreground">
-                    Chiffrement du point d'accès Wi-Fi
+                    {t.audit.wifiEncryptionTitle}
                   </div>
                   <div className="text-[11px] text-muted-foreground">
                     {wifiStatus?.connected
-                      ? `Connecté à « ${wifiStatus.ssid} » (${wifiStatus.security || "Protocole inconnu"})`
-                      : "Non connecté à un réseau Wi-Fi"}
+                      ? `${wifiStatus.ssid} (${wifiStatus.security || t.common.unknown})`
+                      : t.header.notConnected}
                   </div>
                 </div>
               </div>
@@ -222,12 +219,12 @@ export function SecurityAudit({
                 className="text-[10px]"
               >
                 {!wifiStatus?.connected
-                  ? "HORS LIGNE"
+                  ? t.audit.wifiOffline
                   : !isWifiEncrypted
-                    ? "NON CHIFFRÉ"
+                    ? t.audit.wifiOpen
                     : isWifiWeak
-                      ? "CHIFFREMENT FAIBLE"
-                      : "SÉCURISÉ"}
+                      ? t.audit.wifiWeak
+                      : t.audit.wifiSecure}
               </Badge>
             </div>
 
@@ -263,10 +260,7 @@ export function SecurityAudit({
             {devicesWithRiskyPorts.length === 0 && (
               <div className="flex flex-col items-center gap-1.5 py-4 text-center text-xs text-muted-foreground">
                 <CheckCircle2 className="size-5 text-emerald-500" />
-                <p>
-                  Aucun service non chiffré dangereux (Telnet/FTP clair) n'a été
-                  détecté.
-                </p>
+                <p>{t.audit.noRiskyServices}</p>
               </div>
             )}
           </CardContent>
