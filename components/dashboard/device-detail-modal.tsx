@@ -31,6 +31,7 @@ import {
 } from "@/lib/network/port-scanner"
 import type { PingResult } from "@/lib/network/tools"
 import { DeviceCategoryIcon } from "@/components/dashboard/device-category-icon"
+import { useI18n } from "@/lib/i18n/context"
 
 interface DeviceDetailModalProps {
   device: DeviceRecord | null
@@ -60,6 +61,7 @@ export function DeviceDetailModal({
   onDeviceUpdated,
   onDeviceDeleted,
 }: DeviceDetailModalProps) {
+  const { t } = useI18n()
   const [customName, setCustomName] = React.useState("")
   const [notes, setNotes] = React.useState("")
   const [isKnown, setIsKnown] = React.useState(false)
@@ -291,12 +293,14 @@ export function DeviceDetailModal({
                 variant={device.is_known ? "outline" : "destructive"}
                 className="font-mono text-[10px] uppercase"
               >
-                {device.is_known ? "Approuvé" : "Non Approuvé / Inconnu"}
+                {device.is_known
+                  ? t.detail.trustBadgeApproved
+                  : t.detail.trustBadgeUnknown}
               </Badge>
             </div>
           </div>
           <DialogDescription className="font-mono text-xs text-muted-foreground">
-            MAC: {device.mac} • {device.vendor || "Constructeur générique"}
+            MAC: {device.mac} • {device.vendor || t.common.genericVendor}
           </DialogDescription>
         </DialogHeader>
 
@@ -305,21 +309,21 @@ export function DeviceDetailModal({
           <div className="grid grid-cols-2 gap-3 border border-border/50 bg-muted/40 p-3 font-mono text-xs">
             <div>
               <span className="block text-[10px] text-muted-foreground uppercase">
-                Adresse IPv4
+                {t.detail.ipv4Label}
               </span>
               <span className="font-bold text-foreground">{device.ip}</span>
             </div>
             <div>
               <span className="block text-[10px] text-muted-foreground uppercase">
-                Nom d'hôte (mDNS/DNS)
+                {t.detail.hostnameLabel}
               </span>
               <span className="block truncate text-foreground">
-                {device.hostname || "Non résolu"}
+                {device.hostname || t.detail.notResolved}
               </span>
             </div>
             <div>
               <span className="block text-[10px] text-muted-foreground uppercase">
-                Premier contact
+                {t.detail.firstSeen}
               </span>
               <span className="text-muted-foreground">
                 {new Date(device.first_seen).toLocaleString()}
@@ -327,7 +331,7 @@ export function DeviceDetailModal({
             </div>
             <div>
               <span className="block text-[10px] text-muted-foreground uppercase">
-                Dernière activité
+                {t.detail.lastSeen}
               </span>
               <span className="text-muted-foreground">
                 {new Date(device.last_seen).toLocaleString()}
@@ -342,16 +346,16 @@ export function DeviceDetailModal({
           >
             <h4 className="flex items-center gap-1.5 font-heading text-xs font-semibold text-foreground uppercase">
               <Tag className="size-3.5 text-primary" />
-              Classification & Alias Utilisateur
+              {t.detail.classificationTitle}
             </h4>
 
             <div className="space-y-1">
               <label className="text-[11px] text-muted-foreground uppercase">
-                Surnom / Alias
+                {t.detail.aliasLabel}
               </label>
               <Input
                 type="text"
-                placeholder="Ex: Mon Laptop, Caméra Salon, NAS Synology..."
+                placeholder={t.detail.aliasPlaceholder}
                 value={customName}
                 onChange={(e) => setCustomName(e.target.value)}
                 className="font-mono text-xs"
@@ -360,11 +364,11 @@ export function DeviceDetailModal({
 
             <div className="space-y-1">
               <label className="text-[11px] text-muted-foreground uppercase">
-                Notes de sécurité / Rôle
+                {t.detail.notesLabel}
               </label>
               <textarea
                 rows={2}
-                placeholder="Remarques de sécurité, propriétaire, équipement autorisé..."
+                placeholder={t.detail.notesPlaceholder}
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
                 className="w-full rounded-none border border-input bg-background p-2 font-mono text-xs focus-visible:ring-1 focus-visible:ring-primary focus-visible:outline-none"
@@ -383,7 +387,7 @@ export function DeviceDetailModal({
                   htmlFor="is-known-switch"
                   className="cursor-pointer text-xs font-medium"
                 >
-                  Appareil de confiance (approuvé sur ce réseau)
+                  {t.detail.trustedSwitch}
                 </label>
               </div>
 
@@ -391,15 +395,10 @@ export function DeviceDetailModal({
                 type="submit"
                 size="xs"
                 disabled={savingInfo || !isAuthenticated}
-                title={
-                  !isAuthenticated
-                    ? "Connectez-vous en admin pour enregistrer"
-                    : ""
-                }
                 className="gap-1.5 text-xs"
               >
                 <Save className="size-3" />
-                {savingInfo ? "Sauvegarde..." : "Enregistrer"}
+                {savingInfo ? t.common.saving : t.common.save}
               </Button>
             </div>
 
@@ -422,10 +421,10 @@ export function DeviceDetailModal({
               <div>
                 <h4 className="flex items-center gap-1.5 font-heading text-xs font-semibold text-foreground uppercase">
                   <Activity className="size-3.5 text-primary" />
-                  Audit des Ports TCP & Bannières
+                  {t.detail.portAuditTitle}
                 </h4>
                 <p className="text-[11px] text-muted-foreground">
-                  Scan ciblé par profil avec détection des nouveaux services
+                  {t.detail.portAuditDesc}
                 </p>
               </div>
               <Button
@@ -433,17 +432,12 @@ export function DeviceDetailModal({
                 size="xs"
                 onClick={handleRunPortScan}
                 disabled={scanningPorts || !isAuthenticated}
-                title={
-                  !isAuthenticated
-                    ? "Connectez-vous en admin pour scanner les ports"
-                    : ""
-                }
                 className="gap-1.5 self-start border-primary/30 text-xs text-primary hover:border-primary sm:self-auto"
               >
                 <Scan
                   className={`size-3.5 ${scanningPorts ? "animate-spin" : ""}`}
                 />
-                {scanningPorts ? "Scan en cours..." : "Scanner les ports"}
+                {scanningPorts ? t.detail.scanningPorts : t.detail.scanPortsBtn}
               </Button>
             </div>
 
@@ -451,10 +445,10 @@ export function DeviceDetailModal({
             <div className="flex flex-wrap items-center gap-1.5">
               {(
                 [
-                  { id: "quick", label: "Rapide" },
-                  { id: "iot", label: "IoT & Caméras" },
-                  { id: "server", label: "Serveurs & DB" },
-                  { id: "custom", label: "Personnalisé" },
+                  { id: "quick", label: t.detail.profileQuick },
+                  { id: "iot", label: t.detail.profileIot },
+                  { id: "server", label: t.detail.profileServer },
+                  { id: "custom", label: t.detail.profileCustom },
                 ] as const
               ).map((prof) => (
                 <Button
@@ -473,7 +467,7 @@ export function DeviceDetailModal({
             {portProfile === "custom" && (
               <Input
                 type="text"
-                placeholder="Ports séparés par des virgules (ex: 22, 80, 443, 8080)"
+                placeholder={t.detail.customPortsPlaceholder}
                 value={customPortsText}
                 onChange={(e) => setCustomPortsText(e.target.value)}
                 className="font-mono text-xs"
@@ -499,10 +493,7 @@ export function DeviceDetailModal({
             {hasRiskyPorts && (
               <div className="flex items-center gap-2 border border-rose-500/30 bg-rose-500/10 p-2.5 text-xs text-rose-500">
                 <AlertTriangle className="size-4 shrink-0" />
-                <span>
-                  Avertissement : des ports potentiellement vulnérables ou non
-                  chiffrés sont ouverts sur cet appareil !
-                </span>
+                <span>{t.detail.riskyPortWarning}</span>
               </div>
             )}
 
@@ -563,8 +554,7 @@ export function DeviceDetailModal({
 
               {openPorts.length === 0 && !scanningPorts && (
                 <p className="py-3 text-center text-xs text-muted-foreground italic">
-                  Aucun port ouvert détecté sur les services scannés, ou aucun
-                  scan n'a encore été lancé.
+                  {t.detail.noPortsMsg}
                 </p>
               )}
             </div>
@@ -573,7 +563,7 @@ export function DeviceDetailModal({
           {/* Local Diagnostic & Control Tools */}
           <div className="space-y-3 border border-border/60 bg-card p-3">
             <h4 className="font-heading text-xs font-semibold text-foreground uppercase">
-              Outils Réseau Locaux
+              {t.detail.localToolsTitle}
             </h4>
             <div className="flex flex-wrap items-center gap-2">
               <Button
@@ -587,7 +577,7 @@ export function DeviceDetailModal({
                 <Gauge
                   className={`size-3.5 ${pinging ? "animate-spin" : ""}`}
                 />
-                {pinging ? "Ping en cours..." : "Ping / Latence"}
+                {pinging ? t.detail.pinging : t.detail.pingBtn}
               </Button>
 
               <Button
@@ -599,7 +589,7 @@ export function DeviceDetailModal({
                 className="gap-1.5 text-xs"
               >
                 <Power className="size-3.5" />
-                {wolSending ? "Envoi WoL..." : "Wake-on-LAN"}
+                {wolSending ? t.detail.wolSending : t.detail.wolBtn}
               </Button>
 
               {!confirmDelete ? (
@@ -612,7 +602,7 @@ export function DeviceDetailModal({
                   className="ml-auto gap-1.5 text-xs text-destructive hover:bg-destructive/10"
                 >
                   <Trash2 className="size-3.5" />
-                  Supprimer
+                  {t.common.delete}
                 </Button>
               ) : (
                 <div className="ml-auto flex items-center gap-1.5">
@@ -624,7 +614,7 @@ export function DeviceDetailModal({
                     onClick={handleDeleteDevice}
                     className="text-xs"
                   >
-                    {deleting ? "Suppression..." : "Confirmer"}
+                    {deleting ? "..." : t.common.confirm}
                   </Button>
                   <Button
                     type="button"
@@ -633,7 +623,7 @@ export function DeviceDetailModal({
                     onClick={() => setConfirmDelete(false)}
                     className="text-xs"
                   >
-                    Annuler
+                    {t.common.cancel}
                   </Button>
                 </div>
               )}
@@ -642,25 +632,29 @@ export function DeviceDetailModal({
             {pingResult && (
               <div className="grid grid-cols-3 gap-2 border border-border/50 bg-muted/30 p-2 font-mono text-[11px]">
                 <div>
-                  <span className="block text-muted-foreground">Paquets</span>
+                  <span className="block text-muted-foreground">
+                    {t.detail.packets}
+                  </span>
                   <span className="font-semibold text-foreground">
-                    {pingResult.received}/{pingResult.transmitted} reçus
+                    {pingResult.received}/{pingResult.transmitted}
                   </span>
                 </div>
                 <div>
-                  <span className="block text-muted-foreground">Perte</span>
+                  <span className="block text-muted-foreground">
+                    {t.detail.loss}
+                  </span>
                   <span className="font-semibold text-foreground">
                     {pingResult.packetLossPercent}%
                   </span>
                 </div>
                 <div>
                   <span className="block text-muted-foreground">
-                    Latence moy.
+                    {t.detail.avgLatency}
                   </span>
                   <span className="font-semibold text-primary">
                     {pingResult.avgMs !== null
                       ? `${pingResult.avgMs.toFixed(1)} ms`
-                      : "Injoignable"}
+                      : t.detail.unreachable}
                   </span>
                 </div>
               </div>
@@ -676,7 +670,7 @@ export function DeviceDetailModal({
 
         <DialogFooter>
           <Button variant="outline" onClick={onClose} className="text-xs">
-            Fermer
+            {t.common.close}
           </Button>
         </DialogFooter>
       </DialogContent>

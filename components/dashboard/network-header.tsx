@@ -14,9 +14,11 @@ import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Progress } from "@/components/ui/progress"
 import { ThemeToggle } from "@/components/theme-toggle"
+import { LanguageToggle } from "@/components/language-toggle"
 import { AuthModal } from "@/components/auth-modal"
 import { SystemDiagnosticsModal } from "@/components/dashboard/system-diagnostics"
 import { WatchdogModal } from "@/components/dashboard/watchdog-modal"
+import { useI18n } from "@/lib/i18n/context"
 import { ActiveWifiStatus } from "@/lib/network/wifi"
 import type { WatchdogStatus } from "@/lib/network/watchdog"
 
@@ -58,6 +60,8 @@ export function NetworkHeader({
   onRefreshWatchdog,
   onRefreshDevices,
 }: NetworkHeaderProps) {
+  const { t } = useI18n()
+
   return (
     <header className="sticky top-0 z-30 border-b border-border/80 bg-card/60 px-4 py-3 backdrop-blur-md sm:px-6">
       <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
@@ -84,13 +88,14 @@ export function NetworkHeader({
                 </Badge>
               </div>
               <p className="hidden text-[11px] text-muted-foreground sm:block">
-                Surveillance Wi-Fi & Inventaire de sécurité réseau Linux
+                {t.header.subtitle}
               </p>
             </div>
           </div>
 
           {/* Mobile Right Controls */}
           <div className="flex items-center gap-2 md:hidden">
+            <LanguageToggle />
             <WatchdogModal
               status={watchdogStatus}
               isAuthenticated={isAuthenticated}
@@ -117,7 +122,7 @@ export function NetworkHeader({
               <WifiOff className="size-3.5 text-destructive" />
             )}
             <span className="font-semibold text-foreground">
-              {wifiStatus?.connected ? wifiStatus.ssid : "Non connecté"}
+              {wifiStatus?.connected ? wifiStatus.ssid : t.header.notConnected}
             </span>
             {wifiStatus?.signal !== null &&
               wifiStatus?.signal !== undefined && (
@@ -133,7 +138,7 @@ export function NetworkHeader({
           {wifiStatus?.ip && (
             <div className="hidden items-center gap-1.5 border border-border bg-muted/40 px-2.5 py-1.5 text-muted-foreground lg:flex">
               <Server className="size-3 text-primary" />
-              <span>IP Hôte:</span>
+              <span>{t.header.hostIp}</span>
               <span className="font-mono font-medium text-foreground">
                 {wifiStatus.ip}
               </span>
@@ -143,7 +148,7 @@ export function NetworkHeader({
           {wifiStatus?.gateway && (
             <div className="hidden items-center gap-1.5 border border-border bg-muted/40 px-2.5 py-1.5 text-muted-foreground xl:flex">
               <Globe className="size-3 text-primary" />
-              <span>Passerelle:</span>
+              <span>{t.header.gateway}</span>
               <span className="font-mono font-medium text-foreground">
                 {wifiStatus.gateway}
               </span>
@@ -163,7 +168,7 @@ export function NetworkHeader({
             variant="ghost"
             size="icon-xs"
             onClick={onRefreshWifiStatus}
-            title="Rafraîchir l'état du réseau"
+            title={t.header.refreshStatus}
             className="text-muted-foreground hover:text-foreground"
           >
             <RefreshCw className="size-3" />
@@ -180,17 +185,18 @@ export function NetworkHeader({
             {isScanning ? (
               <>
                 <RefreshCw className="size-3.5 animate-spin text-primary-foreground" />
-                <span>Scan en cours...</span>
+                <span>{t.header.scanning}</span>
               </>
             ) : (
               <>
                 <Activity className="size-3.5" />
-                <span>Scanner le réseau</span>
+                <span>{t.header.scanNetwork}</span>
               </>
             )}
           </Button>
 
           <div className="hidden items-center gap-2 md:flex">
+            <LanguageToggle />
             <WatchdogModal
               status={watchdogStatus}
               isAuthenticated={isAuthenticated}
@@ -217,7 +223,7 @@ export function NetworkHeader({
           <div className="flex items-center justify-between font-mono text-[11px]">
             <span className="flex max-w-[80%] items-center gap-1.5 truncate text-primary">
               <span className="inline-block size-1.5 animate-ping rounded-full bg-primary" />
-              {scanMessage || "Scan réseau en cours..."}
+              {scanMessage || t.header.scanningFallback}
             </span>
             <span className="font-semibold text-foreground">
               {scanProgress}%

@@ -24,6 +24,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog"
 import type { WatchdogStatus } from "@/lib/network/watchdog"
+import { useI18n } from "@/lib/i18n/context"
 
 interface WatchdogModalProps {
   status: WatchdogStatus | null
@@ -38,6 +39,7 @@ export function WatchdogModal({
   onRefresh,
   onDevicesNeedRefresh,
 }: WatchdogModalProps) {
+  const { t } = useI18n()
   const [open, setOpen] = React.useState(false)
   const [busy, setBusy] = React.useState(false)
   const [error, setError] = React.useState<string | null>(null)
@@ -124,11 +126,10 @@ export function WatchdogModal({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 font-heading text-base text-primary">
             <BellRing className="size-4" />
-            Surveillance Continue (Watchdog) & Alertes
+            {t.watchdog.title}
           </DialogTitle>
           <DialogDescription className="text-xs text-muted-foreground">
-            Scans périodiques automatiques pour détecter l&apos;arrivée
-            d&apos;appareils inconnus ou les déconnexions.
+            {t.watchdog.desc}
           </DialogDescription>
         </DialogHeader>
 
@@ -143,12 +144,12 @@ export function WatchdogModal({
             <div className="flex items-center justify-between">
               <div>
                 <span className="block font-semibold text-foreground">
-                  Surveillance automatique
+                  {t.watchdog.autoMonitor}
                 </span>
                 <span className="text-[11px] text-muted-foreground">
                   {status?.enabled
-                    ? `Actif • toutes les ${status.intervalMinutes} min`
-                    : "Désactivé"}
+                    ? `${status.intervalMinutes} min`
+                    : t.watchdog.disabled}
                 </span>
               </div>
               <Switch
@@ -166,7 +167,7 @@ export function WatchdogModal({
 
             <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/40 pt-2">
               <span className="text-[11px] text-muted-foreground">
-                Intervalle :
+                {t.watchdog.intervalLabel}
               </span>
               <div className="flex items-center gap-1.5">
                 {[2, 5, 15].map((mins) => (
@@ -194,7 +195,7 @@ export function WatchdogModal({
 
             <div className="flex items-center justify-between border-t border-border/40 pt-2">
               <span className="text-[11px] text-muted-foreground">
-                Notifications navigateur (opt-in)
+                {t.watchdog.browserNotif}
               </span>
               <Switch
                 checked={browserNotif}
@@ -204,10 +205,10 @@ export function WatchdogModal({
 
             <div className="flex items-center justify-between border-t border-border/40 pt-2 text-[10px] text-muted-foreground">
               <span>
-                Dernier scan :{" "}
+                {t.watchdog.lastScan}{" "}
                 {status?.lastRunAt
                   ? new Date(status.lastRunAt).toLocaleTimeString()
-                  : "Jamais"}
+                  : t.watchdog.never}
               </span>
               <Button
                 size="xs"
@@ -217,7 +218,7 @@ export function WatchdogModal({
                 className="gap-1 text-[11px]"
               >
                 <Play className="size-3" />
-                {status?.running ? "Exécution..." : "Tester maintenant"}
+                {status?.running ? t.watchdog.running : t.watchdog.testNow}
               </Button>
             </div>
           </div>
@@ -226,7 +227,7 @@ export function WatchdogModal({
           <div className="space-y-2">
             <div className="flex items-center justify-between">
               <h4 className="font-heading text-xs font-semibold text-foreground uppercase">
-                Journal des alertes ({status?.alerts.length || 0})
+                {t.watchdog.alertsTitle} ({status?.alerts.length || 0})
               </h4>
               <div className="flex items-center gap-1.5">
                 <Button
@@ -237,7 +238,7 @@ export function WatchdogModal({
                   className="gap-1 text-[11px]"
                 >
                   <CheckCheck className="size-3" />
-                  Tout lire
+                  {t.watchdog.markRead}
                 </Button>
                 <Button
                   size="xs"
@@ -247,7 +248,7 @@ export function WatchdogModal({
                   className="gap-1 text-[11px] text-destructive"
                 >
                   <Trash2 className="size-3" />
-                  Vider
+                  {t.watchdog.clear}
                 </Button>
               </div>
             </div>
@@ -288,7 +289,7 @@ export function WatchdogModal({
 
               {(!status?.alerts || status.alerts.length === 0) && (
                 <p className="py-4 text-center text-xs text-muted-foreground italic">
-                  Aucune alerte enregistrée pour le moment.
+                  {t.watchdog.noAlerts}
                 </p>
               )}
             </div>
@@ -302,7 +303,7 @@ export function WatchdogModal({
             onClick={() => setOpen(false)}
             className="text-xs"
           >
-            Fermer
+            {t.common.close}
           </Button>
         </DialogFooter>
       </DialogContent>

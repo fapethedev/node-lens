@@ -21,6 +21,7 @@ import {
 } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
+import { useI18n } from "@/lib/i18n/context"
 
 interface AuthModalProps {
   isAuthenticated: boolean
@@ -42,6 +43,7 @@ export function AuthModal({
   onOpenChange,
   onAuthChange,
 }: AuthModalProps) {
+  const { t } = useI18n()
   const [internalOpen, setInternalOpen] = React.useState(false)
   const open = controlledOpen !== undefined ? controlledOpen : internalOpen
   const setOpen = (next: boolean) => {
@@ -59,11 +61,11 @@ export function AuthModal({
     setError(null)
 
     if (password.length < 8) {
-      setError("Le mot de passe doit contenir au moins 8 caractères")
+      setError(t.auth.errMinLength)
       return
     }
     if (password !== confirmPassword) {
-      setError("Les mots de passe ne correspondent pas")
+      setError(t.auth.errMismatch)
       return
     }
 
@@ -144,29 +146,31 @@ export function AuthModal({
             <>
               <Unlock className="size-3.5 text-emerald-500" />
               <span className="hidden sm:inline">
-                {localNoAuthActive ? "Local Sans Auth" : "Admin Actif"}
+                {localNoAuthActive ? t.auth.localNoAuth : t.auth.adminActive}
               </span>
               <Badge variant="default" className="px-1.5 py-0 text-[10px]">
-                {localNoAuthActive ? "LOOPBACK" : "PROTÉGÉ"}
+                {localNoAuthActive
+                  ? t.auth.loopbackBadge
+                  : t.auth.protectedBadge}
               </Badge>
             </>
           ) : needsSetup ? (
             <>
               <ShieldAlert className="size-3.5 text-rose-500" />
-              <span className="hidden sm:inline">Configuration</span>
+              <span className="hidden sm:inline">{t.auth.setupLabel}</span>
               <Badge variant="destructive" className="px-1.5 py-0 text-[10px]">
-                1ER LANCEMENT
+                {t.auth.firstRunBadge}
               </Badge>
             </>
           ) : (
             <>
               <Lock className="size-3.5 text-amber-500" />
-              <span className="hidden sm:inline">Verrouillé</span>
+              <span className="hidden sm:inline">{t.auth.lockedLabel}</span>
               <Badge
                 variant="outline"
                 className="border-amber-500/50 px-1.5 py-0 text-[10px] text-amber-500"
               >
-                LECTURE SEULE
+                {t.auth.readOnlyBadge}
               </Badge>
             </>
           )}
@@ -177,21 +181,21 @@ export function AuthModal({
           <DialogTitle className="flex items-center gap-2 font-heading text-primary">
             <KeyRound className="size-5" />
             {localNoAuthActive
-              ? "Mode Local Loopback Actif"
+              ? t.auth.titleLoopback
               : isAuthenticated
-                ? "Session Administrateur Active"
+                ? t.auth.titleActive
                 : needsSetup
-                  ? "Configuration Initiale Administrateur"
-                  : "Accès Administrateur Cyber"}
+                  ? t.auth.titleSetup
+                  : t.auth.titleLogin}
           </DialogTitle>
           <DialogDescription className="text-xs text-muted-foreground">
             {localNoAuthActive
-              ? "LOCAL_NO_AUTH=true est actif sur localhost (127.0.0.1). Toutes les opérations locales sont autorisées sans session."
+              ? t.auth.descLoopback
               : isAuthenticated
-                ? "Vous bénéficiez des privilèges complets (connexion/déconnexion Wi-Fi, scans actifs, édition des appareils)."
+                ? t.auth.descActive
                 : needsSetup
-                  ? "Aucun mot de passe administrateur n'est encore configuré. Définissez un mot de passe robuste (8 caractères minimum) pour sécuriser l'accès."
-                  : "La connexion administrateur est requise pour lancer des scans ou modifier la configuration réseau."}
+                  ? t.auth.descSetup
+                  : t.auth.descLogin}
           </DialogDescription>
         </DialogHeader>
 
@@ -199,10 +203,7 @@ export function AuthModal({
           <div className="space-y-4 py-2">
             <div className="flex items-center gap-2 rounded border border-emerald-500/30 bg-emerald-500/10 p-3 text-xs text-emerald-600 dark:text-emerald-400">
               <ShieldCheck className="size-4 shrink-0" />
-              <span>
-                Mode localhost strict activé. Pour exposer NodeLens sur le LAN,
-                désactivez LOCAL_NO_AUTH.
-              </span>
+              <span>{t.auth.loopbackNotice}</span>
             </div>
             <DialogFooter>
               <Button
@@ -210,7 +211,7 @@ export function AuthModal({
                 onClick={() => setOpen(false)}
                 className="w-full text-xs"
               >
-                Fermer
+                {t.common.close}
               </Button>
             </DialogFooter>
           </div>
@@ -218,10 +219,7 @@ export function AuthModal({
           <div className="space-y-4 py-2">
             <div className="flex items-center gap-2 rounded border border-emerald-500/30 bg-emerald-500/10 p-3 text-xs text-emerald-600 dark:text-emerald-400">
               <Unlock className="size-4 shrink-0" />
-              <span>
-                Votre session est active. Toutes les commandes réseau sont
-                autorisées.
-              </span>
+              <span>{t.auth.activeNotice}</span>
             </div>
             <DialogFooter>
               <Button
@@ -231,7 +229,7 @@ export function AuthModal({
                 className="w-full gap-2 text-xs"
               >
                 <LogOut className="size-3.5" />
-                Se déconnecter de la session
+                {t.auth.logout}
               </Button>
             </DialogFooter>
           </div>
@@ -245,11 +243,11 @@ export function AuthModal({
             )}
             <div className="space-y-2">
               <label className="text-xs font-medium tracking-wider text-muted-foreground uppercase">
-                Nouveau mot de passe administrateur
+                {t.auth.newPasswordLabel}
               </label>
               <Input
                 type="password"
-                placeholder="Minimum 8 caractères..."
+                placeholder={t.auth.newPasswordPlaceholder}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 autoFocus
@@ -258,11 +256,11 @@ export function AuthModal({
             </div>
             <div className="space-y-2">
               <label className="text-xs font-medium tracking-wider text-muted-foreground uppercase">
-                Confirmer le mot de passe
+                {t.auth.confirmPasswordLabel}
               </label>
               <Input
                 type="password"
-                placeholder="Répétez le mot de passe..."
+                placeholder={t.auth.confirmPasswordPlaceholder}
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
                 className="border-primary/20 font-mono text-sm focus-visible:border-primary"
@@ -275,7 +273,7 @@ export function AuthModal({
                 onClick={() => setOpen(false)}
                 className="text-xs"
               >
-                Annuler
+                {t.common.cancel}
               </Button>
               <Button
                 type="submit"
@@ -283,7 +281,7 @@ export function AuthModal({
                 className="gap-2 text-xs"
               >
                 <ShieldCheck className="size-3.5" />
-                {loading ? "Enregistrement..." : "Définir et activer"}
+                {loading ? t.auth.submittingSetup : t.auth.submitSetup}
               </Button>
             </DialogFooter>
           </form>
@@ -297,11 +295,11 @@ export function AuthModal({
             )}
             <div className="space-y-2">
               <label className="text-xs font-medium tracking-wider text-muted-foreground uppercase">
-                Mot de passe administrateur
+                {t.auth.passwordLabel}
               </label>
               <Input
                 type="password"
-                placeholder="Entrez votre mot de passe administrateur"
+                placeholder={t.auth.passwordPlaceholder}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 autoFocus
@@ -315,7 +313,7 @@ export function AuthModal({
                 onClick={() => setOpen(false)}
                 className="text-xs"
               >
-                Annuler
+                {t.common.cancel}
               </Button>
               <Button
                 type="submit"
@@ -323,7 +321,7 @@ export function AuthModal({
                 className="gap-2 text-xs"
               >
                 <KeyRound className="size-3.5" />
-                {loading ? "Vérification..." : "Déverrouiller"}
+                {loading ? t.auth.verifying : t.auth.unlock}
               </Button>
             </DialogFooter>
           </form>

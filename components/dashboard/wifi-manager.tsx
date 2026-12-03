@@ -44,6 +44,7 @@ import {
   ActiveWifiStatus,
   SavedConnection,
 } from "@/lib/network/wifi"
+import { useI18n } from "@/lib/i18n/context"
 
 interface WifiManagerProps {
   status: ActiveWifiStatus | null
@@ -56,6 +57,7 @@ export function WifiManager({
   isAuthenticated,
   onStatusChange,
 }: WifiManagerProps) {
+  const { t } = useI18n()
   const [networks, setNetworks] = React.useState<WifiNetwork[]>([])
   const [saved, setSaved] = React.useState<SavedConnection[]>([])
   const [scanning, setScanning] = React.useState(false)
@@ -246,11 +248,10 @@ export function WifiManager({
             <div>
               <CardTitle className="flex items-center gap-2 font-heading text-base text-foreground">
                 <Radio className="size-4 text-primary" />
-                Interface Wi-Fi & Statut de Connexion
+                {t.wifi.title}
               </CardTitle>
               <CardDescription className="text-xs">
-                Contrôle direct de la carte réseau locale via NetworkManager
-                (nmcli)
+                {t.wifi.subtitle}
               </CardDescription>
             </div>
             {status?.connected && (
@@ -260,14 +261,9 @@ export function WifiManager({
                 onClick={handleDisconnect}
                 disabled={disconnecting || !isAuthenticated}
                 className="gap-1.5 self-start border-destructive/30 text-xs text-destructive hover:bg-destructive/10 sm:self-auto"
-                title={
-                  !isAuthenticated
-                    ? "Déverrouillez le mode administrateur pour déconnecter"
-                    : ""
-                }
               >
                 <WifiOff className="size-3.5" />
-                {disconnecting ? "Déconnexion..." : "Se déconnecter"}
+                {disconnecting ? t.wifi.disconnecting : t.wifi.disconnect}
               </Button>
             )}
           </div>
@@ -277,7 +273,7 @@ export function WifiManager({
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
               <div className="border border-border/50 bg-muted/40 p-3">
                 <span className="block text-[11px] tracking-wider text-muted-foreground uppercase">
-                  Réseau Actif (SSID)
+                  {t.wifi.activeSsid}
                 </span>
                 <span className="mt-1 block truncate font-mono text-base font-bold text-foreground">
                   {status.ssid}
@@ -286,21 +282,21 @@ export function WifiManager({
                   variant="default"
                   className="mt-2 border-primary/30 bg-primary/20 text-[10px] text-primary"
                 >
-                  CONNECTÉ
+                  {t.wifi.connectedBadge}
                 </Badge>
               </div>
 
               <div className="border border-border/50 bg-muted/40 p-3">
                 <span className="block text-[11px] tracking-wider text-muted-foreground uppercase">
-                  Adresse IPv4 Locale
+                  {t.wifi.localIpv4}
                 </span>
                 <span className="mt-1 block font-mono text-base font-bold text-foreground">
                   {status.ip
                     ? `${status.ip}/${status.prefixLen || 24}`
-                    : "Non assignée"}
+                    : t.wifi.notAssigned}
                 </span>
                 <span className="mt-2 block text-[11px] text-muted-foreground">
-                  Interface:{" "}
+                  {t.wifi.interfaceLabel}{" "}
                   <span className="font-mono text-foreground">
                     {status.interface}
                   </span>
@@ -309,22 +305,22 @@ export function WifiManager({
 
               <div className="border border-border/50 bg-muted/40 p-3">
                 <span className="block text-[11px] tracking-wider text-muted-foreground uppercase">
-                  Passerelle Réseau
+                  {t.wifi.gatewayLabel}
                 </span>
                 <span className="mt-1 block font-mono text-base font-bold text-foreground">
-                  {status.gateway || "Inconnue"}
+                  {status.gateway || t.wifi.unknownGateway}
                 </span>
                 <span className="mt-2 block truncate text-[11px] text-muted-foreground">
                   DNS:{" "}
                   {status.dns.length > 0
                     ? status.dns.slice(0, 2).join(", ")
-                    : "Automatique"}
+                    : "Auto"}
                 </span>
               </div>
 
               <div className="border border-border/50 bg-muted/40 p-3">
                 <span className="block text-[11px] tracking-wider text-muted-foreground uppercase">
-                  Qualité du Signal
+                  {t.wifi.signalQuality}
                 </span>
                 <div className="mt-1 flex items-center gap-2">
                   {getSignalIcon(status.signal || 0)}
@@ -333,19 +329,16 @@ export function WifiManager({
                   </span>
                 </div>
                 <span className="mt-2 block text-[11px] text-muted-foreground">
-                  Liaison sans fil active
+                  {t.wifi.activeLink}
                 </span>
               </div>
             </div>
           ) : (
             <div className="py-6 text-center text-muted-foreground">
               <WifiOff className="mx-auto mb-2 size-8 text-muted-foreground/60" />
-              <p className="text-sm font-medium">
-                L'interface Wi-Fi n'est actuellement connectée à aucun réseau.
-              </p>
+              <p className="text-sm font-medium">{t.wifi.disconnectedTitle}</p>
               <p className="mt-1 text-xs text-muted-foreground">
-                Sélectionnez un point d'accès disponible ci-dessous pour établir
-                la liaison.
+                {t.wifi.disconnectedDesc}
               </p>
             </div>
           )}
@@ -358,7 +351,7 @@ export function WifiManager({
           <TabsList className="bg-muted/80 p-1">
             <TabsTrigger value="available" className="gap-1.5 text-xs">
               <Radio className="size-3.5" />
-              Bornes Détectées ({filteredNetworks.length})
+              {t.wifi.detectedTab} ({filteredNetworks.length})
             </TabsTrigger>
             <TabsTrigger
               value="saved"
@@ -366,7 +359,7 @@ export function WifiManager({
               onClick={fetchSaved}
             >
               <Bookmark className="size-3.5" />
-              Profils Enregistrés ({saved.length})
+              {t.wifi.savedTab} ({saved.length})
             </TabsTrigger>
           </TabsList>
 
@@ -384,7 +377,7 @@ export function WifiManager({
               className="gap-1.5 border-border text-xs hover:border-primary"
             >
               <Plus className="size-3.5" />
-              SSID Masqué
+              {t.wifi.hiddenSsidBtn}
             </Button>
             <Button
               variant="outline"
@@ -396,7 +389,7 @@ export function WifiManager({
               <RefreshCw
                 className={`size-3.5 ${scanning ? "animate-spin text-primary" : ""}`}
               />
-              {scanning ? "Scan en cours..." : "Actualiser les bornes"}
+              {scanning ? t.header.scanning : t.wifi.refreshAps}
             </Button>
           </div>
         </div>
@@ -412,7 +405,7 @@ export function WifiManager({
           <div className="flex flex-col gap-2 sm:flex-row">
             <Input
               type="text"
-              placeholder="Rechercher par nom de réseau (SSID)..."
+              placeholder={t.wifi.searchSsid}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               className="max-w-sm font-mono text-xs"
@@ -424,7 +417,7 @@ export function WifiManager({
                 onClick={() => setBandFilter("all")}
                 className="text-xs"
               >
-                Toutes fréquences
+                {t.wifi.allBands}
               </Button>
               <Button
                 variant={bandFilter === "2.4" ? "default" : "outline"}
@@ -524,7 +517,7 @@ export function WifiManager({
 
                     {isCurrent ? (
                       <span className="flex items-center gap-1 text-xs font-medium text-primary">
-                        Connecté
+                        {t.wifi.connectedText}
                       </span>
                     ) : (
                       <Button
@@ -537,7 +530,7 @@ export function WifiManager({
                         }}
                         className="border-primary/30 text-xs text-primary hover:border-primary hover:bg-primary/10"
                       >
-                        Se connecter
+                        {t.wifi.connectBtn}
                       </Button>
                     )}
                   </div>
@@ -549,16 +542,14 @@ export function WifiManager({
           {filteredNetworks.length === 0 && !scanning && (
             <div className="border border-dashed border-border/60 py-12 text-center text-muted-foreground">
               <Signal className="mx-auto mb-2 size-8 opacity-50" />
-              <p className="text-sm">
-                Aucun réseau Wi-Fi correspondant trouvé.
-              </p>
+              <p className="text-sm">{t.wifi.noNetworks}</p>
               <Button
                 variant="outline"
                 size="sm"
                 onClick={() => fetchNetworks(true)}
                 className="mt-3 text-xs"
               >
-                Relancer un scan complet
+                {t.wifi.rescanBtn}
               </Button>
             </div>
           )}
@@ -586,25 +577,16 @@ export function WifiManager({
                     size="xs"
                     onClick={() => handleReconnectSaved(conn.name)}
                     disabled={!isAuthenticated || connecting}
-                    title={
-                      !isAuthenticated
-                        ? "Déverrouillez le mode administrateur"
-                        : "Activer ce profil enregistré"
-                    }
                     className="border-primary/30 text-xs text-primary hover:bg-primary/10"
                   >
-                    Reconnecter
+                    {t.wifi.reconnectBtn}
                   </Button>
                   <Button
                     variant="ghost"
                     size="icon-xs"
                     onClick={() => handleForgetSaved(conn.uuid)}
                     disabled={!isAuthenticated}
-                    title={
-                      !isAuthenticated
-                        ? "Déverrouillez le mode administrateur pour supprimer"
-                        : "Oublier ce réseau"
-                    }
+                    title={t.wifi.forgetTitle}
                     className="text-muted-foreground hover:text-destructive"
                   >
                     <Trash2 className="size-3.5" />
@@ -617,9 +599,7 @@ export function WifiManager({
           {saved.length === 0 && !loadingSaved && (
             <div className="border border-dashed border-border/60 py-8 text-center text-muted-foreground">
               <Bookmark className="mx-auto mb-2 size-6 opacity-50" />
-              <p className="text-xs">
-                Aucun profil de réseau Wi-Fi enregistré sur cette machine.
-              </p>
+              <p className="text-xs">{t.wifi.noSaved}</p>
             </div>
           )}
         </TabsContent>
@@ -640,13 +620,13 @@ export function WifiManager({
             <DialogTitle className="flex items-center gap-2 font-heading text-base text-primary">
               <Wifi className="size-4" />
               {hiddenModalOpen
-                ? "Connexion à un réseau masqué"
-                : `Connexion au réseau : ${selectedNetwork?.ssid}`}
+                ? t.wifi.connectHiddenTitle
+                : `${t.wifi.connectTitlePrefix} ${selectedNetwork?.ssid}`}
             </DialogTitle>
             <DialogDescription className="text-xs text-muted-foreground">
               {hiddenModalOpen
-                ? "Saisissez le SSID exact du point d'accès caché et sa clé éventuelle."
-                : `Sécurité détectée : ${selectedNetwork?.security} (${selectedNetwork?.frequency})`}
+                ? t.wifi.connectHiddenDesc
+                : `${selectedNetwork?.security} (${selectedNetwork?.frequency})`}
             </DialogDescription>
           </DialogHeader>
 
@@ -654,10 +634,7 @@ export function WifiManager({
             {!isAuthenticated && (
               <div className="flex items-center gap-2 rounded border border-amber-500/30 bg-amber-500/10 p-2.5 text-xs text-amber-600 dark:text-amber-400">
                 <Lock className="size-3.5 shrink-0" />
-                <span>
-                  Action protégée : vous devez être authentifié en tant
-                  qu'administrateur pour modifier la connexion Wi-Fi de l'hôte.
-                </span>
+                <span>{t.wifi.authRequiredNotice}</span>
               </div>
             )}
 
@@ -670,11 +647,11 @@ export function WifiManager({
             {hiddenModalOpen && (
               <div className="space-y-2">
                 <label className="text-xs font-medium tracking-wider text-muted-foreground uppercase">
-                  Nom du réseau caché (SSID)
+                  {t.wifi.hiddenSsidLabel}
                 </label>
                 <Input
                   type="text"
-                  placeholder="Nom exact du réseau..."
+                  placeholder={t.wifi.hiddenSsidPlaceholder}
                   value={hiddenSsid}
                   onChange={(e) => setHiddenSsid(e.target.value)}
                   autoFocus
@@ -690,15 +667,15 @@ export function WifiManager({
               )) && (
               <div className="space-y-2">
                 <label className="text-xs font-medium tracking-wider text-muted-foreground uppercase">
-                  Mot de passe Wi-Fi (Clé WPA / WPA2 / WPA3)
+                  {t.wifi.passwordLabel}
                 </label>
                 <div className="relative">
                   <Input
                     type={showPassword ? "text" : "password"}
                     placeholder={
                       hiddenModalOpen
-                        ? "Laisser vide si réseau ouvert..."
-                        : "Entrez la clé de sécurité..."
+                        ? t.wifi.passwordOptionalPlaceholder
+                        : t.wifi.passwordPlaceholder
                     }
                     value={connectPassword}
                     onChange={(e) => setConnectPassword(e.target.value)}
@@ -724,7 +701,7 @@ export function WifiManager({
               <div className="flex items-center justify-between border border-border/50 bg-muted/30 p-2.5 text-xs">
                 <div>
                   <span className="block font-medium text-foreground">
-                    Verrouiller sur ce BSSID
+                    {t.wifi.lockBssid}
                   </span>
                   <span className="font-mono text-[10px] text-muted-foreground">
                     {selectedNetwork.bssid}
@@ -744,7 +721,7 @@ export function WifiManager({
                 }}
                 className="text-xs"
               >
-                Annuler
+                {t.common.cancel}
               </Button>
               <Button
                 type="submit"
@@ -756,7 +733,7 @@ export function WifiManager({
                 className="gap-1.5 text-xs"
               >
                 <Wifi className="size-3.5" />
-                {connecting ? "Connexion en cours..." : "Rejoindre le réseau"}
+                {connecting ? t.wifi.connecting : t.wifi.joinNetwork}
               </Button>
             </DialogFooter>
           </form>
