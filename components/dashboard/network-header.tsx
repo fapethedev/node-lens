@@ -15,6 +15,7 @@ import { Badge } from "@/components/ui/badge"
 import { Progress } from "@/components/ui/progress"
 import { ThemeToggle } from "@/components/theme-toggle"
 import { AuthModal } from "@/components/auth-modal"
+import { SystemDiagnosticsModal } from "@/components/dashboard/system-diagnostics"
 import { ActiveWifiStatus } from "@/lib/network/wifi"
 
 interface NetworkHeaderProps {
@@ -82,6 +83,7 @@ export function NetworkHeader({
 
           {/* Mobile Right Controls */}
           <div className="flex items-center gap-2 md:hidden">
+            <SystemDiagnosticsModal />
             <AuthModal
               isAuthenticated={isAuthenticated}
               needsSetup={needsSetup}
@@ -175,6 +177,7 @@ export function NetworkHeader({
           </Button>
 
           <div className="hidden items-center gap-2 md:flex">
+            <SystemDiagnosticsModal />
             <AuthModal
               isAuthenticated={isAuthenticated}
               needsSetup={needsSetup}

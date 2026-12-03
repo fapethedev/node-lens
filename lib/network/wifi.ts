@@ -1,7 +1,16 @@
 import { execFile } from "node:child_process"
 import { promisify } from "node:util"
+import { resolveBinary } from "../system/binaries"
 
 const execFileAsync = promisify(execFile)
+
+function nmcliBin(): string {
+  return resolveBinary("nmcli") || "nmcli"
+}
+
+function ipBin(): string {
+  return resolveBinary("ip") || "ip"
+}
 
 export interface WifiNetwork {
   bssid: string
@@ -103,7 +112,7 @@ export function parseNmcliSecurity(securityRaw: string): {
  */
 export async function getActiveWifiDevice(): Promise<string | null> {
   try {
-    const { stdout } = await execFileAsync("/usr/bin/nmcli", [
+    const { stdout } = await execFileAsync(nmcliBin(), [
       "-t",
       "-f",
       "DEVICE,TYPE,STATE",
@@ -155,7 +164,7 @@ export async function getWifiStatus(): Promise<ActiveWifiStatus> {
   }
 
   try {
-    const { stdout: devOut } = await execFileAsync("/usr/bin/nmcli", [
+    const { stdout: devOut } = await execFileAsync(nmcliBin(), [
       "-t",
       "-f",
       "DEVICE,TYPE,STATE,CONNECTION",
@@ -182,7 +191,7 @@ export async function getWifiStatus(): Promise<ActiveWifiStatus> {
     result.interface = activeDev
 
     try {
-      const { stdout: wifiList } = await execFileAsync("/usr/bin/nmcli", [
+      const { stdout: wifiList } = await execFileAsync(nmcliBin(), [
         "-t",
         "-f",
         "IN-USE,BSSID,SSID,CHAN,FREQ,SIGNAL,SECURITY",
@@ -219,7 +228,7 @@ export async function getWifiStatus(): Promise<ActiveWifiStatus> {
     }
 
     try {
-      const { stdout: ipOut } = await execFileAsync("/usr/bin/ip", [
+      const { stdout: ipOut } = await execFileAsync(ipBin(), [
         "-j",
         "addr",
         "show",
@@ -236,7 +245,7 @@ export async function getWifiStatus(): Promise<ActiveWifiStatus> {
         }
       }
 
-      const { stdout: routeOut } = await execFileAsync("/usr/bin/ip", [
+      const { stdout: routeOut } = await execFileAsync(ipBin(), [
         "-j",
         "route",
         "show",
@@ -253,7 +262,7 @@ export async function getWifiStatus(): Promise<ActiveWifiStatus> {
     }
 
     try {
-      const { stdout: devDetails } = await execFileAsync("/usr/bin/nmcli", [
+      const { stdout: devDetails } = await execFileAsync(nmcliBin(), [
         "-t",
         "-f",
         "IP4.DNS",
@@ -296,7 +305,7 @@ export async function scanWifiNetworks(
       args.push("--rescan", "yes")
     }
 
-    const { stdout } = await execFileAsync("/usr/bin/nmcli", args)
+    const { stdout } = await execFileAsync(nmcliBin(), args)
     const lines = stdout.trim().split("\n")
 
     const networkMap = new Map<string, WifiNetwork>()
@@ -355,7 +364,7 @@ export async function connectWifi(
   try {
     if (options?.useSaved) {
       const { stdout } = await execFileAsync(
-        "/usr/bin/nmcli",
+        nmcliBin(),
         ["connection", "up", ssid],
         { timeout: 25_000 }
       )
@@ -373,7 +382,7 @@ export async function connectWifi(
       args.push("bssid", options.bssid)
     }
 
-    const { stdout } = await execFileAsync("/usr/bin/nmcli", args, {
+    const { stdout } = await execFileAsync(nmcliBin(), args, {
       timeout: 25_000,
     })
     return { success: true, message: stdout.trim() || "Connexion réussie" }
@@ -404,7 +413,7 @@ export async function disconnectWifi(): Promise<{
       }
     }
 
-    const { stdout } = await execFileAsync("/usr/bin/nmcli", [
+    const { stdout } = await execFileAsync(nmcliBin(), [
       "dev",
       "disconnect",
       activeDev,
@@ -422,7 +431,7 @@ export async function disconnectWifi(): Promise<{
  */
 export async function getSavedConnections(): Promise<SavedConnection[]> {
   try {
-    const { stdout } = await execFileAsync("/usr/bin/nmcli", [
+    const { stdout } = await execFileAsync(nmcliBin(), [
       "-t",
       "-f",
       "NAME,TYPE,UUID",
@@ -450,7 +459,7 @@ export async function forgetSavedConnection(
   uuidOrName: string
 ): Promise<boolean> {
   try {
-    await execFileAsync("/usr/bin/nmcli", ["connection", "delete", uuidOrName])
+    await execFileAsync(nmcliBin(), ["connection", "delete", uuidOrName])
     return true
   } catch {
     return false
