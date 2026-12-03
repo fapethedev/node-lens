@@ -14,6 +14,7 @@ import {
   AlertTriangle,
   LayoutGrid,
   List,
+  Network,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -27,9 +28,15 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { DeviceRecord } from "@/lib/db"
+import type { NetworkInterfaceInfo } from "@/lib/network/interfaces"
 
 interface DeviceInventoryProps {
   devices: DeviceRecord[]
+  interfaces?: NetworkInterfaceInfo[]
+  selectedInterface?: string
+  customCidr?: string
+  onSelectInterface?: (iface: string) => void
+  onCustomCidrChange?: (cidr: string) => void
   onSelectDevice: (device: DeviceRecord) => void
   onTriggerScan: () => void
   isScanning: boolean
@@ -37,6 +44,11 @@ interface DeviceInventoryProps {
 
 export function DeviceInventory({
   devices,
+  interfaces = [],
+  selectedInterface = "",
+  customCidr = "",
+  onSelectInterface,
+  onCustomCidrChange,
   onSelectDevice,
   onTriggerScan,
   isScanning,
@@ -97,6 +109,36 @@ export function DeviceInventory({
 
   return (
     <div className="space-y-4">
+      {/* Target Interface & CIDR Selector */}
+      {interfaces.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2 border border-border/60 bg-muted/20 p-2.5 text-xs">
+          <div className="flex items-center gap-1.5 text-muted-foreground">
+            <Network className="size-3.5 text-primary" />
+            <span className="tracking-wider uppercase">Cible de scan :</span>
+          </div>
+          <select
+            value={selectedInterface}
+            onChange={(e) => onSelectInterface?.(e.target.value)}
+            className="h-8 border border-input bg-background px-2 font-mono text-xs focus-visible:ring-1 focus-visible:ring-primary focus-visible:outline-none"
+          >
+            <option value="">Interface active (Auto)</option>
+            {interfaces.map((iface) => (
+              <option key={iface.name} value={iface.name}>
+                {iface.name} ({iface.type}
+                {iface.cidr ? ` • ${iface.cidr}` : ""})
+              </option>
+            ))}
+          </select>
+          <Input
+            type="text"
+            placeholder="CIDR personnalisé (ex: 192.168.1.0/24)"
+            value={customCidr}
+            onChange={(e) => onCustomCidrChange?.(e.target.value)}
+            className="h-8 max-w-[230px] border-input font-mono text-xs"
+          />
+        </div>
+      )}
+
       {/* Search & Filter Toolbar */}
       <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
         <div className="flex flex-wrap items-center gap-2">
@@ -260,6 +302,14 @@ export function DeviceInventory({
                           </>
                         ) : (
                           <span>{device.hostname || "Hôte sans nom"}</span>
+                        )}
+                        {device.is_self === 1 && (
+                          <Badge
+                            variant="outline"
+                            className="border-primary/40 px-1 py-0 text-[9px] text-primary"
+                          >
+                            CET HÔTE
+                          </Badge>
                         )}
                       </div>
                       {device.custom_name && device.hostname && (

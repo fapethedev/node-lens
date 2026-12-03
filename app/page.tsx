@@ -10,6 +10,7 @@ import { WifiManager } from "@/components/dashboard/wifi-manager"
 import { SecurityAudit } from "@/components/dashboard/security-audit"
 import { DeviceDetailModal } from "@/components/dashboard/device-detail-modal"
 import { ActiveWifiStatus } from "@/lib/network/wifi"
+import type { NetworkInterfaceInfo } from "@/lib/network/interfaces"
 import { DeviceRecord } from "@/lib/db"
 
 export default function NodeLensDashboard() {
@@ -17,6 +18,9 @@ export default function NodeLensDashboard() {
     null
   )
   const [devices, setDevices] = React.useState<DeviceRecord[]>([])
+  const [interfaces, setInterfaces] = React.useState<NetworkInterfaceInfo[]>([])
+  const [selectedInterface, setSelectedInterface] = React.useState("")
+  const [customCidr, setCustomCidr] = React.useState("")
   const [isAuthenticated, setIsAuthenticated] = React.useState(false)
   const [needsSetup, setNeedsSetup] = React.useState(false)
   const [localNoAuthActive, setLocalNoAuthActive] = React.useState(false)
@@ -92,11 +96,27 @@ export default function NodeLensDashboard() {
     }
   }
 
+  // 4. Liste des interfaces réseau (Wi-Fi / Ethernet)
+  const fetchInterfaces = React.useCallback(async () => {
+    try {
+      const res = await fetch("/api/network/interfaces")
+      if (res.ok) {
+        const data = await res.json()
+        if (data.interfaces) {
+          setInterfaces(data.interfaces)
+        }
+      }
+    } catch {
+      // Ignore
+    }
+  }, [])
+
   React.useEffect(() => {
     fetchWifiStatus()
     fetchDevices()
     checkAuthStatus()
-  }, [fetchWifiStatus, fetchDevices, checkAuthStatus])
+    fetchInterfaces()
+  }, [fetchWifiStatus, fetchDevices, checkAuthStatus, fetchInterfaces])
 
   // Lancement du scan réseau en streaming via SSE
   const startNetworkScan = async () => {
@@ -110,7 +130,11 @@ export default function NodeLensDashboard() {
     setScanMessage("Démarrage de la séquence de découverte...")
 
     try {
-      const response = await fetch("/api/scan/live")
+      const params = new URLSearchParams()
+      if (selectedInterface) params.set("iface", selectedInterface)
+      if (customCidr.trim()) params.set("cidr", customCidr.trim())
+      const query = params.toString()
+      const response = await fetch(`/api/scan/live${query ? `?${query}` : ""}`)
       if (!response.ok) {
         if (response.status === 401) {
           setAuthModalOpen(true)
@@ -282,6 +306,11 @@ export default function NodeLensDashboard() {
           >
             <DeviceInventory
               devices={devices}
+              interfaces={interfaces}
+              selectedInterface={selectedInterface}
+              customCidr={customCidr}
+              onSelectInterface={setSelectedInterface}
+              onCustomCidrChange={setCustomCidr}
               onSelectDevice={handleDeviceSelected}
               onTriggerScan={startNetworkScan}
               isScanning={isScanning}

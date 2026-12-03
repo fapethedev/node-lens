@@ -5,6 +5,7 @@ import {
 } from "@/lib/network/scanner"
 import { rateLimit, getClientKey } from "@/lib/security/rate-limiter"
 import { checkAuth, unauthorizedResponse } from "@/lib/security/auth"
+import { cidrSchema, interfaceNameSchema } from "@/lib/security/validator"
 
 export const dynamic = "force-dynamic"
 export const maxDuration = 60
@@ -28,6 +29,36 @@ export async function GET(req: NextRequest) {
       }),
       { status: 429, headers: { "Content-Type": "application/json" } }
     )
+  }
+
+  const { searchParams } = new URL(req.url)
+  const rawIface = searchParams.get("iface")?.trim()
+  const rawCidr = searchParams.get("cidr")?.trim()
+
+  let interfaceName: string | undefined
+  if (rawIface) {
+    const parsedIface = interfaceNameSchema.safeParse(rawIface)
+    if (!parsedIface.success) {
+      return new Response(
+        JSON.stringify({ error: "Nom d'interface invalide" }),
+        { status: 400, headers: { "Content-Type": "application/json" } }
+      )
+    }
+    interfaceName = parsedIface.data
+  }
+
+  let targetCidr: string | undefined
+  if (rawCidr) {
+    const parsedCidr = cidrSchema.safeParse(rawCidr)
+    if (!parsedCidr.success) {
+      return new Response(
+        JSON.stringify({
+          error: parsedCidr.error.issues[0]?.message || "CIDR invalide",
+        }),
+        { status: 400, headers: { "Content-Type": "application/json" } }
+      )
+    }
+    targetCidr = parsedCidr.data
   }
 
   if (activeAbortController) {
@@ -63,6 +94,8 @@ export async function GET(req: NextRequest) {
       try {
         await runAdaptiveNetworkScan((progress) => sendEvent(progress), {
           signal: scanController.signal,
+          interfaceName,
+          targetCidr,
         })
       } catch (err: unknown) {
         if (!scanController.signal.aborted) {
