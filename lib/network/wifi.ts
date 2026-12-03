@@ -7,9 +7,11 @@ export interface WifiNetwork {
   bssid: string
   ssid: string
   signal: number // 0 - 100
-  frequency: string // e.g. "2.4 GHz" or "5.0 GHz"
+  frequency: string // "2.4 GHz" | "5 GHz" | "6 GHz"
   channel: number
-  security: string // e.g. "WPA2", "WPA3", "Open"
+  security: string
+  isEncrypted: boolean
+  isWeakSecurity: boolean
   inUse: boolean
   rate: string
 }
@@ -18,6 +20,12 @@ export interface ActiveWifiStatus {
   connected: boolean
   interface: string | null
   ssid: string | null
+  bssid: string | null
+  security: string | null
+  isEncrypted: boolean
+  isWeakSecurity: boolean
+  frequency: string | null
+  channel: number | null
   ip: string | null
   prefixLen: number | null
   gateway: string | null
@@ -34,7 +42,7 @@ export interface SavedConnection {
 /**
  * Découpe une ligne nmcli tabulaire (-t) en respectant les deux-points échappés (\:)
  */
-function splitNmcliLine(line: string): string[] {
+export function splitNmcliLine(line: string): string[] {
   const fields: string[] = []
   let current = ""
   let isEscaped = false
@@ -55,6 +63,39 @@ function splitNmcliLine(line: string): string[] {
   }
   fields.push(current)
   return fields
+}
+
+export function parseNmcliFrequency(freqRaw: string): string {
+  const freqNum = parseInt(freqRaw, 10) || 0
+  if (freqNum > 5900) return "6 GHz"
+  if (freqNum > 4900) return "5 GHz"
+  return "2.4 GHz"
+}
+
+export function parseNmcliSecurity(securityRaw: string): {
+  label: string
+  isEncrypted: boolean
+  isWeakSecurity: boolean
+} {
+  const trimmed = securityRaw.trim()
+  if (!trimmed || trimmed === "--" || trimmed.toLowerCase() === "none") {
+    return {
+      label: "Ouvert (Sans mot de passe)",
+      isEncrypted: false,
+      isWeakSecurity: true,
+    }
+  }
+  const upper = trimmed.toUpperCase()
+  const isWeak =
+    upper.includes("WEP") ||
+    (upper.includes("WPA1") &&
+      !upper.includes("WPA2") &&
+      !upper.includes("WPA3"))
+  return {
+    label: trimmed,
+    isEncrypted: true,
+    isWeakSecurity: isWeak,
+  }
 }
 
 /**
@@ -80,7 +121,6 @@ export async function getActiveWifiDevice(): Promise<string | null> {
       }
     }
 
-    // Si aucune n'est connectée, retourne la première interface Wi-Fi disponible
     for (const line of lines) {
       const [device, type] = splitNmcliLine(line)
       if (type === "wifi") {
@@ -101,6 +141,12 @@ export async function getWifiStatus(): Promise<ActiveWifiStatus> {
     connected: false,
     interface: null,
     ssid: null,
+    bssid: null,
+    security: null,
+    isEncrypted: false,
+    isWeakSecurity: false,
+    frequency: null,
+    channel: null,
     ip: null,
     prefixLen: null,
     gateway: null,
@@ -135,12 +181,11 @@ export async function getWifiStatus(): Promise<ActiveWifiStatus> {
     result.connected = true
     result.interface = activeDev
 
-    // Récupérer le SSID et signal via `nmcli -t -f ACTIVE,SSID,SIGNAL dev wifi`
     try {
       const { stdout: wifiList } = await execFileAsync("/usr/bin/nmcli", [
         "-t",
         "-f",
-        "IN-USE,SSID,SIGNAL",
+        "IN-USE,BSSID,SSID,CHAN,FREQ,SIGNAL,SECURITY",
         "dev",
         "wifi",
         "list",
@@ -149,10 +194,18 @@ export async function getWifiStatus(): Promise<ActiveWifiStatus> {
       ])
 
       for (const line of wifiList.trim().split("\n")) {
-        const [inUse, ssid, signal] = splitNmcliLine(line)
+        const [inUse, bssid, ssid, chan, freq, signal, security] =
+          splitNmcliLine(line)
         if (inUse === "*") {
+          const parsedSec = parseNmcliSecurity(security || "")
           result.ssid = ssid || connectionName
+          result.bssid = bssid || null
+          result.channel = parseInt(chan, 10) || null
+          result.frequency = freq ? parseNmcliFrequency(freq) : null
           result.signal = parseInt(signal, 10) || null
+          result.security = parsedSec.label
+          result.isEncrypted = parsedSec.isEncrypted
+          result.isWeakSecurity = parsedSec.isWeakSecurity
           break
         }
       }
@@ -160,7 +213,11 @@ export async function getWifiStatus(): Promise<ActiveWifiStatus> {
       result.ssid = connectionName
     }
 
-    // Récupérer l'IP et la passerelle via `ip -j`
+    // Fallback si IN-USE non retourné mais connexion active connue
+    if (!result.ssid && connectionName) {
+      result.ssid = connectionName
+    }
+
     try {
       const { stdout: ipOut } = await execFileAsync("/usr/bin/ip", [
         "-j",
@@ -179,7 +236,6 @@ export async function getWifiStatus(): Promise<ActiveWifiStatus> {
         }
       }
 
-      // Passerelle par défaut
       const { stdout: routeOut } = await execFileAsync("/usr/bin/ip", [
         "-j",
         "route",
@@ -196,7 +252,6 @@ export async function getWifiStatus(): Promise<ActiveWifiStatus> {
       // Ignorer si la commande échoue
     }
 
-    // Récupérer les serveurs DNS
     try {
       const { stdout: devDetails } = await execFileAsync("/usr/bin/nmcli", [
         "-t",
@@ -252,15 +307,12 @@ export async function scanWifiNetworks(
         splitNmcliLine(line)
 
       const ssid = rawSsid?.trim()
-      if (!ssid) continue // Ignorer les réseaux masqués sans nom
+      if (!ssid) continue
 
       const parsedSignal = parseInt(signal, 10) || 0
       const parsedChan = parseInt(chan, 10) || 0
-      const freqNum = parseInt(freq, 10) || 0
-
-      let freqStr = "2.4 GHz"
-      if (freqNum > 5900) freqStr = "6 GHz"
-      else if (freqNum > 4900) freqStr = "5 GHz"
+      const freqStr = parseNmcliFrequency(freq || "")
+      const parsedSec = parseNmcliSecurity(security || "")
 
       const netObj: WifiNetwork = {
         bssid: bssid || "",
@@ -268,15 +320,13 @@ export async function scanWifiNetworks(
         signal: parsedSignal,
         frequency: freqStr,
         channel: parsedChan,
-        security:
-          security && security.trim().length > 0
-            ? security.trim()
-            : "Ouvert (Sans mot de passe)",
+        security: parsedSec.label,
+        isEncrypted: parsedSec.isEncrypted,
+        isWeakSecurity: parsedSec.isWeakSecurity,
         inUse: inUse === "*",
         rate: rate || "",
       }
 
-      // Si le SSID existe déjà, garder celui avec le signal le plus fort ou celui actif
       const existing = networkMap.get(ssid)
       if (!existing || netObj.inUse || netObj.signal > existing.signal) {
         networkMap.set(ssid, netObj)
@@ -299,15 +349,30 @@ export async function scanWifiNetworks(
  */
 export async function connectWifi(
   ssid: string,
-  password?: string
+  password?: string,
+  options?: { hidden?: boolean; bssid?: string; useSaved?: boolean }
 ): Promise<{ success: boolean; message: string }> {
   try {
+    if (options?.useSaved) {
+      const { stdout } = await execFileAsync(
+        "/usr/bin/nmcli",
+        ["connection", "up", ssid],
+        { timeout: 25_000 }
+      )
+      return { success: true, message: stdout.trim() || "Connexion réussie" }
+    }
+
     const args = ["dev", "wifi", "connect", ssid]
     if (password && password.trim().length > 0) {
       args.push("password", password)
     }
+    if (options?.hidden) {
+      args.push("hidden", "yes")
+    }
+    if (options?.bssid) {
+      args.push("bssid", options.bssid)
+    }
 
-    // Exécution avec execFile (protégé contre l'injection de commandes)
     const { stdout } = await execFileAsync("/usr/bin/nmcli", args, {
       timeout: 25_000,
     })
@@ -315,7 +380,6 @@ export async function connectWifi(
   } catch (err: unknown) {
     const errorMsg =
       err instanceof Error ? err.message : "Échec de connexion au réseau Wi-Fi"
-    // Ne jamais faire fuiter le mot de passe dans les erreurs
     const sanitizedMsg = errorMsg.replace(
       /password\s+[^\s]+/gi,
       "password [MASQUÉ]"

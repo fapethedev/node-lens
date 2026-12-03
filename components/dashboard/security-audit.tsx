@@ -39,8 +39,10 @@ export function SecurityAudit({
     d.open_ports?.some((p) => [21, 23, 445].includes(p.port))
   )
 
-  const isWifiEncrypted =
-    wifiStatus?.connected && !wifiStatus.ssid?.toLowerCase().includes("ouvert")
+  const isWifiEncrypted = Boolean(
+    wifiStatus?.connected && wifiStatus.isEncrypted
+  )
+  const isWifiWeak = Boolean(wifiStatus?.connected && wifiStatus.isWeakSecurity)
 
   const totalOpenPorts = devices.reduce(
     (acc, d) => acc + (d.open_ports?.length || 0),
@@ -205,16 +207,26 @@ export function SecurityAudit({
                   </div>
                   <div className="text-[11px] text-muted-foreground">
                     {wifiStatus?.connected
-                      ? `Connecté à « ${wifiStatus.ssid} » avec chiffrement WPA/WPA2/WPA3`
+                      ? `Connecté à « ${wifiStatus.ssid} » (${wifiStatus.security || "Protocole inconnu"})`
                       : "Non connecté à un réseau Wi-Fi"}
                   </div>
                 </div>
               </div>
               <Badge
-                variant={isWifiEncrypted ? "outline" : "destructive"}
+                variant={
+                  !wifiStatus?.connected || !isWifiEncrypted || isWifiWeak
+                    ? "destructive"
+                    : "outline"
+                }
                 className="text-[10px]"
               >
-                {isWifiEncrypted ? "SÉCURISÉ" : "NON CHIFFRÉ"}
+                {!wifiStatus?.connected
+                  ? "HORS LIGNE"
+                  : !isWifiEncrypted
+                    ? "NON CHIFFRÉ"
+                    : isWifiWeak
+                      ? "CHIFFREMENT FAIBLE"
+                      : "SÉCURISÉ"}
               </Badge>
             </div>
 

@@ -1,10 +1,16 @@
 import { execFile } from "node:child_process"
 import { promisify } from "node:util"
 import fs from "node:fs"
+import os from "node:os"
 import { getWifiStatus } from "./wifi"
 import { lookupVendor } from "./oui"
 import { resolveHostname } from "./dns"
-import { upsertDiscoveredDevice, recordScanSession, DeviceRecord } from "../db"
+import {
+  upsertDiscoveredDevice,
+  markOfflineDevicesExcept,
+  recordScanSession,
+  DeviceRecord,
+} from "../db"
 
 const execFileAsync = promisify(execFile)
 
@@ -16,35 +22,33 @@ export interface ScanProgressEvent {
   isNew?: boolean
 }
 
+export interface ScanOptions {
+  signal?: AbortSignal
+}
+
 /**
- * Calcule la liste des IPs d'un sous-réseau IPv4 /24
+ * Calcule la liste des IPs d'un sous-réseau IPv4 /24 (en excluant l'hôte si fourni)
  */
-function generateIpRange(baseIp: string, prefixLen: number = 24): string[] {
+function generateIpRange(
+  baseIp: string,
+  prefixLen: number = 24,
+  excludeIp?: string | null
+): string[] {
   const parts = baseIp.split(".").map(Number)
   if (parts.length !== 4 || parts.some(isNaN)) return []
 
-  // Pour les sous-réseaux /24 (le cas le plus courant en Wi-Fi)
-  if (prefixLen >= 24) {
-    const ips: string[] = []
-    const prefix = `${parts[0]}.${parts[1]}.${parts[2]}`
-    for (let i = 1; i <= 254; i++) {
-      ips.push(`${prefix}.${i}`)
-    }
-    return ips
-  }
-
-  // Pour d'autres tailles, limitons à un bloc /24 autour de l'IP hôte pour rester rapide
   const prefix = `${parts[0]}.${parts[1]}.${parts[2]}`
   const ips: string[] = []
-  for (let i = 1; i <= 254; i++) {
-    ips.push(`${prefix}.${i}`)
+  const maxHost = prefixLen >= 24 ? 254 : 254
+  for (let i = 1; i <= maxHost; i++) {
+    const candidate = `${prefix}.${i}`
+    if (candidate !== excludeIp) {
+      ips.push(candidate)
+    }
   }
   return ips
 }
 
-/**
- * Vérifie si nmap est disponible
- */
 async function hasNmap(): Promise<boolean> {
   try {
     await execFileAsync("/usr/bin/which", ["nmap"])
@@ -54,27 +58,50 @@ async function hasNmap(): Promise<boolean> {
   }
 }
 
-/**
- * Ping rapide d'une adresse IP pour forcer l'enregistrement ARP
- */
-async function pingHost(ip: string, timeoutSec: number = 1): Promise<boolean> {
+async function pingHost(
+  ip: string,
+  timeoutSec: number = 1,
+  signal?: AbortSignal
+): Promise<boolean> {
+  if (signal?.aborted) return false
   try {
-    await execFileAsync("/usr/bin/ping", [
-      "-c",
-      "1",
-      "-W",
-      String(timeoutSec),
-      ip,
-    ])
+    await execFileAsync(
+      "/usr/bin/ping",
+      ["-c", "1", "-W", String(timeoutSec), ip],
+      { signal }
+    )
     return true
   } catch {
     return false
   }
 }
 
-/**
- * Lit la table des voisins ARP via `ip -j neigh`
- */
+async function getInterfaceMac(iface: string): Promise<string | null> {
+  try {
+    const { stdout } = await execFileAsync("/usr/bin/ip", [
+      "-j",
+      "link",
+      "show",
+      "dev",
+      iface,
+    ])
+    const data = JSON.parse(stdout) as { address?: string }[]
+    const mac = data?.[0]?.address?.toLowerCase()
+    if (mac && mac !== "00:00:00:00:00:00") {
+      return mac
+    }
+  } catch {
+    // Fallback to Node os.networkInterfaces()
+    const nets = os.networkInterfaces()
+    const entries = nets[iface]
+    const ipv4 = entries?.find((e) => e.family === "IPv4")
+    if (ipv4?.mac && ipv4.mac !== "00:00:00:00:00:00") {
+      return ipv4.mac.toLowerCase()
+    }
+  }
+  return null
+}
+
 async function getNeighborEntries(
   iface?: string
 ): Promise<{ ip: string; mac: string }[]> {
@@ -102,7 +129,6 @@ async function getNeighborEntries(
       }
     }
   } catch {
-    // Fallback: lecture de /proc/net/arp
     try {
       const arpContent = fs.readFileSync("/proc/net/arp", "utf-8")
       const lines = arpContent.trim().split("\n").slice(1)
@@ -122,7 +148,6 @@ async function getNeighborEntries(
     }
   }
 
-  // Déduplication par MAC
   const unique = new Map<string, { ip: string; mac: string }>()
   for (const e of entries) {
     unique.set(e.mac, e)
@@ -131,11 +156,13 @@ async function getNeighborEntries(
 }
 
 /**
- * Moteur de découverte adaptatif avec rapport en continu (SSE)
+ * Moteur de découverte adaptatif avec rapport en continu (SSE) et support AbortSignal
  */
 export async function runAdaptiveNetworkScan(
-  onProgress?: (event: ScanProgressEvent) => void
+  onProgress?: (event: ScanProgressEvent) => void,
+  options?: ScanOptions
 ): Promise<DeviceRecord[]> {
+  const signal = options?.signal
   const sessionId = `scan_${Date.now()}`
   const startedAt = new Date().toISOString()
 
@@ -148,6 +175,9 @@ export async function runAdaptiveNetworkScan(
   const wifiStatus = await getWifiStatus()
   const iface = wifiStatus.interface || "wlo1"
   const hostIp = wifiStatus.ip || "127.0.0.1"
+  const cidr = wifiStatus.ip
+    ? `${wifiStatus.ip}/${wifiStatus.prefixLen || 24}`
+    : null
 
   onProgress?.({
     stage: "init",
@@ -155,12 +185,37 @@ export async function runAdaptiveNetworkScan(
     message: `Interface détectée: ${iface} (IP: ${hostIp})`,
   })
 
+  if (signal?.aborted) {
+    return []
+  }
+
   const discoveredDevices: DeviceRecord[] = []
+  const discoveredMacs: string[] = []
+  let newDevicesCount = 0
 
-  // 1. Découverte initiale dans le cache ARP
-  await getNeighborEntries(iface)
+  // Enregistrer la machine hôte locale dans l'inventaire
+  const hostMac = await getInterfaceMac(iface)
+  if (hostMac && wifiStatus.ip) {
+    const hostVendor = lookupVendor(hostMac)
+    const { isNew, device } = upsertDiscoveredDevice({
+      mac: hostMac,
+      ip: wifiStatus.ip,
+      hostname: os.hostname() || null,
+      vendor: hostVendor,
+      isSelf: true,
+    })
+    discoveredDevices.push(device)
+    discoveredMacs.push(device.mac)
+    if (isNew) newDevicesCount++
+    onProgress?.({
+      stage: "init",
+      percent: 15,
+      message: `Hôte local enregistré : ${device.hostname || device.ip}`,
+      device,
+      isNew,
+    })
+  }
 
-  // 2. Vérifier si nmap est présent
   const canUseNmap = await hasNmap()
 
   if (canUseNmap && wifiStatus.ip && wifiStatus.prefixLen) {
@@ -170,10 +225,13 @@ export async function runAdaptiveNetworkScan(
       message: "Exécution du scan rapide nmap ARP/Ping...",
     })
     try {
-      const cidr = `${wifiStatus.ip}/${wifiStatus.prefixLen}`
-      await execFileAsync("/usr/bin/nmap", ["-sn", cidr])
+      await execFileAsync(
+        "/usr/bin/nmap",
+        ["-sn", `${wifiStatus.ip}/${wifiStatus.prefixLen}`],
+        { signal }
+      )
     } catch {
-      // Continuer en mode natif en cas d'erreur nmap
+      // Continuer avec le cache ARP / fallback si erreur ou annulation
     }
   } else if (wifiStatus.ip) {
     onProgress?.({
@@ -182,18 +240,23 @@ export async function runAdaptiveNetworkScan(
       message: "Balayage ping simultané du sous-réseau...",
     })
 
-    const ipList = generateIpRange(wifiStatus.ip, wifiStatus.prefixLen || 24)
+    const ipList = generateIpRange(
+      wifiStatus.ip,
+      wifiStatus.prefixLen || 24,
+      wifiStatus.ip
+    )
     const total = ipList.length
     const concurrency = 25
     let completed = 0
 
-    // Concurrency pool
     const queue = [...ipList]
     const worker = async () => {
       while (queue.length > 0) {
+        if (signal?.aborted) break
         const ip = queue.shift()
         if (!ip) break
-        await pingHost(ip, 1)
+        await pingHost(ip, 1, signal)
+        if (signal?.aborted) break
         completed++
         if (completed % 25 === 0 || completed === total) {
           const currentPercent = 20 + Math.floor((completed / total) * 50)
@@ -210,6 +273,10 @@ export async function runAdaptiveNetworkScan(
     await Promise.all(workers)
   }
 
+  if (signal?.aborted) {
+    return discoveredDevices
+  }
+
   onProgress?.({
     stage: "resolving",
     percent: 75,
@@ -217,16 +284,13 @@ export async function runAdaptiveNetworkScan(
       "Extraction de la table ARP et enrichissement des informations (OUI, DNS)...",
   })
 
-  // Récupérer la table ARP complète après ping sweep
   const allNeighbors = await getNeighborEntries(iface)
 
-  // Si l'hôte n'est pas dans la liste, on peut ajouter la passerelle et l'hôte
   if (
     wifiStatus.gateway &&
     !allNeighbors.some((n) => n.ip === wifiStatus.gateway)
   ) {
-    // Si la passerelle n'avait pas répondu, vérifier avec ping direct
-    await pingHost(wifiStatus.gateway, 1)
+    await pingHost(wifiStatus.gateway, 1, signal)
   }
 
   const finalNeighbors = await getNeighborEntries(iface)
@@ -234,17 +298,25 @@ export async function runAdaptiveNetworkScan(
 
   let enrichedCount = 0
   for (const n of finalNeighbors) {
+    if (signal?.aborted) break
+    if (hostMac && n.mac === hostMac) {
+      enrichedCount++
+      continue
+    }
+
     const vendor = lookupVendor(n.mac)
     const hostname = await resolveHostname(n.ip)
 
     const { isNew, device } = upsertDiscoveredDevice({
       mac: n.mac,
       ip: n.ip,
-      hostname: hostname,
-      vendor: vendor,
+      hostname,
+      vendor,
     })
 
     discoveredDevices.push(device)
+    discoveredMacs.push(device.mac)
+    if (isNew) newDevicesCount++
     enrichedCount++
 
     onProgress?.({
@@ -257,20 +329,26 @@ export async function runAdaptiveNetworkScan(
     })
   }
 
-  const completedAt = new Date().toISOString()
-  recordScanSession({
-    id: sessionId,
-    started_at: startedAt,
-    completed_at: completedAt,
-    devices_count: discoveredDevices.length,
-    interface: iface,
-  })
+  if (!signal?.aborted) {
+    markOfflineDevicesExcept(discoveredMacs)
 
-  onProgress?.({
-    stage: "completed",
-    percent: 100,
-    message: `Scan terminé : ${discoveredDevices.length} appareil(s) identifié(s).`,
-  })
+    const completedAt = new Date().toISOString()
+    recordScanSession({
+      id: sessionId,
+      started_at: startedAt,
+      completed_at: completedAt,
+      devices_count: discoveredDevices.length,
+      new_devices_count: newDevicesCount,
+      interface: iface,
+      cidr,
+    })
+
+    onProgress?.({
+      stage: "completed",
+      percent: 100,
+      message: `Scan terminé : ${discoveredDevices.length} appareil(s) identifié(s).`,
+    })
+  }
 
   return discoveredDevices
 }

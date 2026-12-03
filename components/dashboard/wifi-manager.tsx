@@ -57,6 +57,7 @@ export function WifiManager({
   const [networks, setNetworks] = React.useState<WifiNetwork[]>([])
   const [saved, setSaved] = React.useState<SavedConnection[]>([])
   const [scanning, setScanning] = React.useState(false)
+  const [scanError, setScanError] = React.useState<string | null>(null)
   const [loadingSaved, setLoadingSaved] = React.useState(false)
   const [search, setSearch] = React.useState("")
   const [bandFilter, setBandFilter] = React.useState<"all" | "2.4" | "5">("all")
@@ -75,14 +76,20 @@ export function WifiManager({
   // Charger les réseaux Wi-Fi disponibles
   const fetchNetworks = React.useCallback(async (rescan: boolean = true) => {
     setScanning(true)
+    setScanError(null)
     try {
       const res = await fetch(`/api/wifi/scan?rescan=${rescan}`)
       const data = await res.json()
+      if (!res.ok) {
+        setScanError(data.error || "Erreur lors du scan Wi-Fi")
+        return
+      }
       if (data.networks) {
         setNetworks(data.networks)
       }
     } catch (err) {
       console.error("Erreur lors de la récupération des réseaux:", err)
+      setScanError("Erreur de communication lors du scan Wi-Fi")
     } finally {
       setScanning(false)
     }
@@ -179,7 +186,9 @@ export function WifiManager({
     const matchesSearch = net.ssid.toLowerCase().includes(search.toLowerCase())
     if (!matchesSearch) return false
     if (bandFilter === "2.4") return net.frequency.includes("2.4")
-    if (bandFilter === "5") return net.frequency.includes("5")
+    if (bandFilter === "5") {
+      return net.frequency.includes("5") || net.frequency.includes("6")
+    }
     return true
   })
 
@@ -338,6 +347,11 @@ export function WifiManager({
 
         {/* Available Networks List */}
         <TabsContent value="available" className="mt-0 space-y-4">
+          {scanError && (
+            <div className="border border-destructive/30 bg-destructive/10 p-2.5 text-xs text-destructive">
+              {scanError}
+            </div>
+          )}
           {/* Search & Band Filters */}
           <div className="flex flex-col gap-2 sm:flex-row">
             <Input
