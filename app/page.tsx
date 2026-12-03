@@ -1,18 +1,19 @@
 "use client"
 
 import * as React from "react"
-import { Wifi, HardDrive, ShieldAlert, Terminal } from "lucide-react"
+import { Wifi, HardDrive, ShieldAlert, Terminal, History } from "lucide-react"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Badge } from "@/components/ui/badge"
 import { NetworkHeader } from "@/components/dashboard/network-header"
 import { DeviceInventory } from "@/components/dashboard/device-inventory"
 import { WifiManager } from "@/components/dashboard/wifi-manager"
 import { SecurityAudit } from "@/components/dashboard/security-audit"
+import { ScanHistory } from "@/components/dashboard/scan-history"
 import { DeviceDetailModal } from "@/components/dashboard/device-detail-modal"
 import { ActiveWifiStatus } from "@/lib/network/wifi"
 import type { NetworkInterfaceInfo } from "@/lib/network/interfaces"
 import type { WatchdogStatus } from "@/lib/network/watchdog"
-import { DeviceRecord } from "@/lib/db"
+import { DeviceRecord, ScanSessionRecord } from "@/lib/db"
 
 export default function NodeLensDashboard() {
   const [wifiStatus, setWifiStatus] = React.useState<ActiveWifiStatus | null>(
@@ -24,12 +25,16 @@ export default function NodeLensDashboard() {
   const [customCidr, setCustomCidr] = React.useState("")
   const [watchdogStatus, setWatchdogStatus] =
     React.useState<WatchdogStatus | null>(null)
+  const [scanSessions, setScanSessions] = React.useState<ScanSessionRecord[]>(
+    []
+  )
+  const [loadingSessions, setLoadingSessions] = React.useState(false)
   const [isAuthenticated, setIsAuthenticated] = React.useState(false)
   const [needsSetup, setNeedsSetup] = React.useState(false)
   const [localNoAuthActive, setLocalNoAuthActive] = React.useState(false)
   const [authModalOpen, setAuthModalOpen] = React.useState(false)
   const [activeTab, setActiveTab] = React.useState<
-    "devices" | "wifi" | "security"
+    "devices" | "wifi" | "security" | "history"
   >("devices")
 
   // États du Scan Réseau en direct (SSE)
@@ -127,18 +132,38 @@ export default function NodeLensDashboard() {
     }
   }, [])
 
+  // 6. Historique des sessions de scan
+  const fetchScanSessions = React.useCallback(async () => {
+    setLoadingSessions(true)
+    try {
+      const res = await fetch("/api/scan/sessions")
+      if (res.ok) {
+        const data = await res.json()
+        if (data.sessions) {
+          setScanSessions(data.sessions)
+        }
+      }
+    } catch {
+      // Ignore
+    } finally {
+      setLoadingSessions(false)
+    }
+  }, [])
+
   React.useEffect(() => {
     fetchWifiStatus()
     fetchDevices()
     checkAuthStatus()
     fetchInterfaces()
     fetchWatchdogStatus()
+    fetchScanSessions()
   }, [
     fetchWifiStatus,
     fetchDevices,
     checkAuthStatus,
     fetchInterfaces,
     fetchWatchdogStatus,
+    fetchScanSessions,
   ])
 
   React.useEffect(() => {
@@ -228,6 +253,7 @@ export default function NodeLensDashboard() {
                 setIsScanning(false)
                 fetchDevices()
                 fetchWifiStatus()
+                fetchScanSessions()
               }
             } catch {
               // Erreur de parsing JSON partielle
@@ -291,7 +317,7 @@ export default function NodeLensDashboard() {
         <Tabs
           value={activeTab}
           onValueChange={(val) =>
-            setActiveTab(val as "devices" | "wifi" | "security")
+            setActiveTab(val as "devices" | "wifi" | "security" | "history")
           }
           className="w-full space-y-6"
         >
@@ -338,6 +364,15 @@ export default function NodeLensDashboard() {
                   </Badge>
                 )}
               </TabsTrigger>
+
+              <TabsTrigger
+                value="history"
+                onClick={fetchScanSessions}
+                className="flex items-center gap-2 rounded-none border-b-2 border-transparent px-3 py-2 font-heading text-xs font-semibold tracking-wider uppercase data-[state=active]:border-primary data-[state=active]:bg-primary/10"
+              >
+                <History className="size-4 text-primary" />
+                <span>Historique & Exports</span>
+              </TabsTrigger>
             </TabsList>
           </div>
 
@@ -380,6 +415,18 @@ export default function NodeLensDashboard() {
               devices={devices}
               wifiStatus={wifiStatus}
               onSelectDevice={handleDeviceSelected}
+            />
+          </TabsContent>
+
+          {/* Tab 4 : Historique & Exports */}
+          <TabsContent
+            value="history"
+            className="mt-0 focus-visible:outline-none"
+          >
+            <ScanHistory
+              sessions={scanSessions}
+              onRefresh={fetchScanSessions}
+              loading={loadingSessions}
             />
           </TabsContent>
         </Tabs>
