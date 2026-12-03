@@ -1,20 +1,18 @@
 import { NextRequest, NextResponse } from "next/server"
 import { connectWifi } from "@/lib/network/wifi"
 import { wifiConnectSchema } from "@/lib/security/validator"
-import { checkAuth } from "@/lib/security/auth"
-import { rateLimit } from "@/lib/security/rate-limiter"
+import { checkAuth, unauthorizedResponse } from "@/lib/security/auth"
+import { rateLimit, getClientKey } from "@/lib/security/rate-limiter"
 
 export async function POST(req: NextRequest) {
-  const isAuth = await checkAuth()
-  if (!isAuth) {
-    return NextResponse.json(
-      { error: "Authentification requise pour modifier les connexions réseau" },
-      { status: 401 }
+  if (!(await checkAuth(req))) {
+    return unauthorizedResponse(
+      "Authentification requise pour modifier les connexions réseau"
     )
   }
 
-  const clientIp = req.headers.get("x-forwarded-for") || "127.0.0.1"
-  const limiter = rateLimit(`wifi_connect_${clientIp}`, 5, 60_000)
+  const clientKey = getClientKey(req)
+  const limiter = rateLimit(`wifi_connect_${clientKey}`, 5, 60_000)
   if (!limiter.success) {
     return NextResponse.json(
       { error: "Trop de tentatives de connexion Wi-Fi. Veuillez patienter." },

@@ -3,16 +3,23 @@ import {
   runAdaptiveNetworkScan,
   ScanProgressEvent,
 } from "@/lib/network/scanner"
-import { rateLimit } from "@/lib/security/rate-limiter"
+import { rateLimit, getClientKey } from "@/lib/security/rate-limiter"
+import { checkAuth, unauthorizedResponse } from "@/lib/security/auth"
 
 export const dynamic = "force-dynamic"
-export const maxDuration = 60 // 60 secondes max pour le scan
+export const maxDuration = 60
 
 let isScanningActive = false
 
 export async function GET(req: NextRequest) {
-  const clientIp = req.headers.get("x-forwarded-for") || "127.0.0.1"
-  const limiter = rateLimit(`network_scan_${clientIp}`, 10, 60_000)
+  if (!(await checkAuth(req))) {
+    return unauthorizedResponse(
+      "Authentification requise pour lancer un scan réseau"
+    )
+  }
+
+  const clientKey = getClientKey(req)
+  const limiter = rateLimit(`network_scan_${clientKey}`, 10, 60_000)
 
   if (!limiter.success) {
     return new Response(
@@ -43,7 +50,7 @@ export async function GET(req: NextRequest) {
           const payload = `data: ${JSON.stringify(data)}\n\n`
           controller.enqueue(encoder.encode(payload))
         } catch {
-          // Stream potentiellement fermé par le client
+          // Stream fermé par le client
         }
       }
 

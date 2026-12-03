@@ -1,13 +1,11 @@
-import { NextResponse } from "next/server"
+import { NextRequest, NextResponse } from "next/server"
 import { disconnectWifi } from "@/lib/network/wifi"
-import { checkAuth } from "@/lib/security/auth"
+import { checkAuth, unauthorizedResponse } from "@/lib/security/auth"
 
-export async function POST() {
-  const isAuth = await checkAuth()
-  if (!isAuth) {
-    return NextResponse.json(
-      { error: "Authentification requise pour déconnecter le réseau" },
-      { status: 401 }
+export async function POST(req: NextRequest) {
+  if (!(await checkAuth(req))) {
+    return unauthorizedResponse(
+      "Authentification requise pour déconnecter le réseau"
     )
   }
 

@@ -23,7 +23,14 @@ interface NetworkHeaderProps {
   scanProgress: number
   scanMessage: string
   isAuthenticated: boolean
-  onAuthChange: (auth: boolean) => void
+  needsSetup?: boolean
+  localNoAuthActive?: boolean
+  authModalOpen?: boolean
+  onAuthModalOpenChange?: (open: boolean) => void
+  onAuthChange: (
+    auth: boolean,
+    meta?: { needsSetup?: boolean; localNoAuthActive?: boolean }
+  ) => void
   onTriggerScan: () => void
   onRefreshWifiStatus: () => void
 }
@@ -34,6 +41,10 @@ export function NetworkHeader({
   scanProgress,
   scanMessage,
   isAuthenticated,
+  needsSetup,
+  localNoAuthActive,
+  authModalOpen,
+  onAuthModalOpenChange,
   onAuthChange,
   onTriggerScan,
   onRefreshWifiStatus,
@@ -73,6 +84,8 @@ export function NetworkHeader({
           <div className="flex items-center gap-2 md:hidden">
             <AuthModal
               isAuthenticated={isAuthenticated}
+              needsSetup={needsSetup}
+              localNoAuthActive={localNoAuthActive}
               onAuthChange={onAuthChange}
             />
             <ThemeToggle />
@@ -164,6 +177,10 @@ export function NetworkHeader({
           <div className="hidden items-center gap-2 md:flex">
             <AuthModal
               isAuthenticated={isAuthenticated}
+              needsSetup={needsSetup}
+              localNoAuthActive={localNoAuthActive}
+              open={authModalOpen}
+              onOpenChange={onAuthModalOpenChange}
               onAuthChange={onAuthChange}
             />
             <ThemeToggle />
