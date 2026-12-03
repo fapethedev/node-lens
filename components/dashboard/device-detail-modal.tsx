@@ -1,7 +1,16 @@
 "use client"
 
 import * as React from "react"
-import { Activity, Tag, Save, Scan, AlertTriangle } from "lucide-react"
+import {
+  Activity,
+  Tag,
+  Save,
+  Scan,
+  AlertTriangle,
+  Power,
+  Gauge,
+  Trash2,
+} from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
@@ -20,6 +29,7 @@ import {
   PortProfile,
   RISKY_PORT_NUMBERS,
 } from "@/lib/network/port-scanner"
+import type { PingResult } from "@/lib/network/tools"
 import { DeviceCategoryIcon } from "@/components/dashboard/device-category-icon"
 
 interface DeviceDetailModalProps {
@@ -28,6 +38,7 @@ interface DeviceDetailModalProps {
   isAuthenticated?: boolean
   onClose: () => void
   onDeviceUpdated: (updated: DeviceRecord) => void
+  onDeviceDeleted?: (mac: string) => void
 }
 
 function parseCustomPortsInput(raw: string): number[] {
@@ -47,6 +58,7 @@ export function DeviceDetailModal({
   isAuthenticated = false,
   onClose,
   onDeviceUpdated,
+  onDeviceDeleted,
 }: DeviceDetailModalProps) {
   const [customName, setCustomName] = React.useState("")
   const [notes, setNotes] = React.useState("")
@@ -56,6 +68,14 @@ export function DeviceDetailModal({
     type: "success" | "error"
     message: string
   } | null>(null)
+
+  // Outils réseau (Ping, WoL, Suppression)
+  const [pinging, setPinging] = React.useState(false)
+  const [pingResult, setPingResult] = React.useState<PingResult | null>(null)
+  const [wolSending, setWolSending] = React.useState(false)
+  const [toolMessage, setToolMessage] = React.useState<string | null>(null)
+  const [confirmDelete, setConfirmDelete] = React.useState(false)
+  const [deleting, setDeleting] = React.useState(false)
 
   // Scan de ports & profils
   const [portProfile, setPortProfile] = React.useState<PortProfile>("quick")
@@ -74,6 +94,9 @@ export function DeviceDetailModal({
       setSaveFeedback(null)
       setPortScanError(null)
       setNewlyOpenedPorts([])
+      setPingResult(null)
+      setToolMessage(null)
+      setConfirmDelete(false)
       if (device.open_ports) {
         setOpenPorts(
           device.open_ports.map((p) => ({
@@ -181,6 +204,66 @@ export function DeviceDetailModal({
       setPortScanError("Erreur réseau lors du scan de ports")
     } finally {
       setScanningPorts(false)
+    }
+  }
+
+  const handlePingTest = async () => {
+    setPinging(true)
+    setToolMessage(null)
+    try {
+      const res = await fetch("/api/tools/ping", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ip: device.ip, count: 4 }),
+      })
+      const data = await res.json()
+      if (!res.ok) {
+        setToolMessage(data.error || "Erreur lors du test Ping")
+        return
+      }
+      setPingResult(data)
+    } catch {
+      setToolMessage("Erreur réseau lors du test Ping")
+    } finally {
+      setPinging(false)
+    }
+  }
+
+  const handleWakeOnLan = async () => {
+    setWolSending(true)
+    setToolMessage(null)
+    try {
+      const res = await fetch("/api/tools/wol", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ mac: device.mac }),
+      })
+      const data = await res.json()
+      setToolMessage(data.message || data.error || "Magic Packet traité")
+    } catch {
+      setToolMessage("Erreur lors de l'envoi Wake-on-LAN")
+    } finally {
+      setWolSending(false)
+    }
+  }
+
+  const handleDeleteDevice = async () => {
+    setDeleting(true)
+    try {
+      const res = await fetch(
+        `/api/devices/${encodeURIComponent(device.mac)}`,
+        { method: "DELETE" }
+      )
+      if (res.ok) {
+        onDeviceDeleted?.(device.mac)
+        onClose()
+      } else {
+        const data = await res.json().catch(() => ({}))
+        setToolMessage(data.error || "Impossible de supprimer l'appareil")
+      }
+    } finally {
+      setDeleting(false)
+      setConfirmDelete(false)
     }
   }
 
@@ -485,6 +568,109 @@ export function DeviceDetailModal({
                 </p>
               )}
             </div>
+          </div>
+
+          {/* Local Diagnostic & Control Tools */}
+          <div className="space-y-3 border border-border/60 bg-card p-3">
+            <h4 className="font-heading text-xs font-semibold text-foreground uppercase">
+              Outils Réseau Locaux
+            </h4>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                type="button"
+                size="xs"
+                variant="outline"
+                disabled={pinging || !isAuthenticated}
+                onClick={handlePingTest}
+                className="gap-1.5 text-xs"
+              >
+                <Gauge
+                  className={`size-3.5 ${pinging ? "animate-spin" : ""}`}
+                />
+                {pinging ? "Ping en cours..." : "Ping / Latence"}
+              </Button>
+
+              <Button
+                type="button"
+                size="xs"
+                variant="outline"
+                disabled={wolSending || !isAuthenticated}
+                onClick={handleWakeOnLan}
+                className="gap-1.5 text-xs"
+              >
+                <Power className="size-3.5" />
+                {wolSending ? "Envoi WoL..." : "Wake-on-LAN"}
+              </Button>
+
+              {!confirmDelete ? (
+                <Button
+                  type="button"
+                  size="xs"
+                  variant="ghost"
+                  disabled={!isAuthenticated || device.is_self === 1}
+                  onClick={() => setConfirmDelete(true)}
+                  className="ml-auto gap-1.5 text-xs text-destructive hover:bg-destructive/10"
+                >
+                  <Trash2 className="size-3.5" />
+                  Supprimer
+                </Button>
+              ) : (
+                <div className="ml-auto flex items-center gap-1.5">
+                  <Button
+                    type="button"
+                    size="xs"
+                    variant="destructive"
+                    disabled={deleting}
+                    onClick={handleDeleteDevice}
+                    className="text-xs"
+                  >
+                    {deleting ? "Suppression..." : "Confirmer"}
+                  </Button>
+                  <Button
+                    type="button"
+                    size="xs"
+                    variant="outline"
+                    onClick={() => setConfirmDelete(false)}
+                    className="text-xs"
+                  >
+                    Annuler
+                  </Button>
+                </div>
+              )}
+            </div>
+
+            {pingResult && (
+              <div className="grid grid-cols-3 gap-2 border border-border/50 bg-muted/30 p-2 font-mono text-[11px]">
+                <div>
+                  <span className="block text-muted-foreground">Paquets</span>
+                  <span className="font-semibold text-foreground">
+                    {pingResult.received}/{pingResult.transmitted} reçus
+                  </span>
+                </div>
+                <div>
+                  <span className="block text-muted-foreground">Perte</span>
+                  <span className="font-semibold text-foreground">
+                    {pingResult.packetLossPercent}%
+                  </span>
+                </div>
+                <div>
+                  <span className="block text-muted-foreground">
+                    Latence moy.
+                  </span>
+                  <span className="font-semibold text-primary">
+                    {pingResult.avgMs !== null
+                      ? `${pingResult.avgMs.toFixed(1)} ms`
+                      : "Injoignable"}
+                  </span>
+                </div>
+              </div>
+            )}
+
+            {toolMessage && (
+              <div className="border border-primary/30 bg-primary/5 p-2 font-mono text-xs text-foreground">
+                {toolMessage}
+              </div>
+            )}
           </div>
         </div>
 

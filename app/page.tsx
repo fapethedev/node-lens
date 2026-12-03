@@ -11,6 +11,7 @@ import { SecurityAudit } from "@/components/dashboard/security-audit"
 import { DeviceDetailModal } from "@/components/dashboard/device-detail-modal"
 import { ActiveWifiStatus } from "@/lib/network/wifi"
 import type { NetworkInterfaceInfo } from "@/lib/network/interfaces"
+import type { WatchdogStatus } from "@/lib/network/watchdog"
 import { DeviceRecord } from "@/lib/db"
 
 export default function NodeLensDashboard() {
@@ -21,6 +22,8 @@ export default function NodeLensDashboard() {
   const [interfaces, setInterfaces] = React.useState<NetworkInterfaceInfo[]>([])
   const [selectedInterface, setSelectedInterface] = React.useState("")
   const [customCidr, setCustomCidr] = React.useState("")
+  const [watchdogStatus, setWatchdogStatus] =
+    React.useState<WatchdogStatus | null>(null)
   const [isAuthenticated, setIsAuthenticated] = React.useState(false)
   const [needsSetup, setNeedsSetup] = React.useState(false)
   const [localNoAuthActive, setLocalNoAuthActive] = React.useState(false)
@@ -111,12 +114,41 @@ export default function NodeLensDashboard() {
     }
   }, [])
 
+  // 5. Statut du Watchdog
+  const fetchWatchdogStatus = React.useCallback(async () => {
+    try {
+      const res = await fetch("/api/watchdog")
+      if (res.ok) {
+        const data = await res.json()
+        setWatchdogStatus(data)
+      }
+    } catch {
+      // Ignore
+    }
+  }, [])
+
   React.useEffect(() => {
     fetchWifiStatus()
     fetchDevices()
     checkAuthStatus()
     fetchInterfaces()
-  }, [fetchWifiStatus, fetchDevices, checkAuthStatus, fetchInterfaces])
+    fetchWatchdogStatus()
+  }, [
+    fetchWifiStatus,
+    fetchDevices,
+    checkAuthStatus,
+    fetchInterfaces,
+    fetchWatchdogStatus,
+  ])
+
+  React.useEffect(() => {
+    if (!watchdogStatus?.enabled) return
+    const id = setInterval(() => {
+      void fetchWatchdogStatus()
+      void fetchDevices()
+    }, 30_000)
+    return () => clearInterval(id)
+  }, [watchdogStatus?.enabled, fetchWatchdogStatus, fetchDevices])
 
   // Lancement du scan réseau en streaming via SSE
   const startNetworkScan = async () => {
@@ -224,6 +256,13 @@ export default function NodeLensDashboard() {
     }
   }
 
+  const handleDeviceDeleted = (mac: string) => {
+    setDevices((prev) => prev.filter((d) => d.mac !== mac))
+    if (selectedDevice?.mac === mac) {
+      setSelectedDevice(null)
+    }
+  }
+
   const untrustedCount = devices.filter((d) => d.is_known === 0).length
 
   return (
@@ -231,6 +270,7 @@ export default function NodeLensDashboard() {
       {/* Header Unifié */}
       <NetworkHeader
         wifiStatus={wifiStatus}
+        watchdogStatus={watchdogStatus}
         isScanning={isScanning}
         scanProgress={scanProgress}
         scanMessage={scanMessage}
@@ -242,6 +282,8 @@ export default function NodeLensDashboard() {
         onAuthChange={handleAuthChange}
         onTriggerScan={startNetworkScan}
         onRefreshWifiStatus={fetchWifiStatus}
+        onRefreshWatchdog={fetchWatchdogStatus}
+        onRefreshDevices={fetchDevices}
       />
 
       {/* Main Content Area */}
@@ -366,6 +408,7 @@ export default function NodeLensDashboard() {
           setSelectedDevice(null)
         }}
         onDeviceUpdated={handleDeviceUpdated}
+        onDeviceDeleted={handleDeviceDeleted}
       />
     </div>
   )
