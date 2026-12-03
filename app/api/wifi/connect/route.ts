@@ -34,8 +34,12 @@ export async function POST(req: NextRequest) {
       )
     }
 
-    const { ssid, password } = parsed.data
-    const result = await connectWifi(ssid, password)
+    const { ssid, password, hidden, bssid, useSaved } = parsed.data
+    const result = await connectWifi(ssid, password, {
+      hidden,
+      bssid,
+      useSaved,
+    })
 
     if (!result.success) {
       return NextResponse.json({ error: result.message }, { status: 400 })

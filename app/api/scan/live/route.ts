@@ -9,7 +9,7 @@ import { checkAuth, unauthorizedResponse } from "@/lib/security/auth"
 export const dynamic = "force-dynamic"
 export const maxDuration = 60
 
-let isScanningActive = false
+let activeAbortController: AbortController | null = null
 
 export async function GET(req: NextRequest) {
   if (!(await checkAuth(req))) {
@@ -30,7 +30,7 @@ export async function GET(req: NextRequest) {
     )
   }
 
-  if (isScanningActive) {
+  if (activeAbortController) {
     return new Response(
       JSON.stringify({
         error: "Un scan réseau est déjà en cours d'exécution.",
@@ -40,12 +40,18 @@ export async function GET(req: NextRequest) {
   }
 
   const encoder = new TextEncoder()
+  const scanController = new AbortController()
+  activeAbortController = scanController
+
+  const onReqAbort = () => {
+    scanController.abort()
+  }
+  req.signal.addEventListener("abort", onReqAbort, { once: true })
 
   const stream = new ReadableStream({
     async start(controller) {
-      isScanningActive = true
-
       function sendEvent(data: ScanProgressEvent) {
+        if (scanController.signal.aborted) return
         try {
           const payload = `data: ${JSON.stringify(data)}\n\n`
           controller.enqueue(encoder.encode(payload))
@@ -55,22 +61,26 @@ export async function GET(req: NextRequest) {
       }
 
       try {
-        await runAdaptiveNetworkScan((progress) => {
-          if (req.signal.aborted) {
-            return
-          }
-          sendEvent(progress)
+        await runAdaptiveNetworkScan((progress) => sendEvent(progress), {
+          signal: scanController.signal,
         })
       } catch (err: unknown) {
-        const errorMsg =
-          err instanceof Error ? err.message : "Erreur inattendue lors du scan"
-        sendEvent({
-          stage: "error",
-          percent: 100,
-          message: `Échec du scan : ${errorMsg}`,
-        })
+        if (!scanController.signal.aborted) {
+          const errorMsg =
+            err instanceof Error
+              ? err.message
+              : "Erreur inattendue lors du scan"
+          sendEvent({
+            stage: "error",
+            percent: 100,
+            message: `Échec du scan : ${errorMsg}`,
+          })
+        }
       } finally {
-        isScanningActive = false
+        req.signal.removeEventListener("abort", onReqAbort)
+        if (activeAbortController === scanController) {
+          activeAbortController = null
+        }
         try {
           controller.close()
         } catch {
@@ -79,7 +89,10 @@ export async function GET(req: NextRequest) {
       }
     },
     cancel() {
-      isScanningActive = false
+      scanController.abort()
+      if (activeAbortController === scanController) {
+        activeAbortController = null
+      }
     },
   })
 
