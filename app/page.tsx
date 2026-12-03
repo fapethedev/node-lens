@@ -331,6 +331,7 @@ export default function NodeLensDashboard() {
       <DeviceDetailModal
         device={selectedDevice}
         open={isDetailModalOpen}
+        isAuthenticated={isAuthenticated}
         onClose={() => {
           setIsDetailModalOpen(false)
           setSelectedDevice(null)

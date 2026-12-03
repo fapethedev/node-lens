@@ -48,11 +48,27 @@ export function DeviceInventory({
   const [viewMode, setViewMode] = React.useState<"table" | "cards">("table")
   const [copiedMac, setCopiedMac] = React.useState<string | null>(null)
 
-  const copyToClipboard = (text: string, e: React.MouseEvent) => {
+  const copyToClipboard = async (text: string, e: React.MouseEvent) => {
     e.stopPropagation()
-    navigator.clipboard.writeText(text)
-    setCopiedMac(text)
-    setTimeout(() => setCopiedMac(null), 2000)
+    try {
+      if (navigator.clipboard && window.isSecureContext) {
+        await navigator.clipboard.writeText(text)
+      } else {
+        const textarea = document.createElement("textarea")
+        textarea.value = text
+        textarea.style.position = "fixed"
+        textarea.style.opacity = "0"
+        document.body.appendChild(textarea)
+        textarea.focus()
+        textarea.select()
+        document.execCommand("copy")
+        document.body.removeChild(textarea)
+      }
+      setCopiedMac(text)
+      setTimeout(() => setCopiedMac(null), 2000)
+    } catch {
+      // Clipboard blocked by browser policy
+    }
   }
 
   const filteredDevices = devices.filter((d) => {

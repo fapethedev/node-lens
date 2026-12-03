@@ -27,6 +27,7 @@ import { OpenPort } from "@/lib/network/port-scanner"
 interface DeviceDetailModalProps {
   device: DeviceRecord | null
   open: boolean
+  isAuthenticated?: boolean
   onClose: () => void
   onDeviceUpdated: (updated: DeviceRecord) => void
 }
@@ -34,6 +35,7 @@ interface DeviceDetailModalProps {
 export function DeviceDetailModal({
   device,
   open,
+  isAuthenticated = false,
   onClose,
   onDeviceUpdated,
 }: DeviceDetailModalProps) {
@@ -41,6 +43,10 @@ export function DeviceDetailModal({
   const [notes, setNotes] = React.useState("")
   const [isKnown, setIsKnown] = React.useState(false)
   const [savingInfo, setSavingInfo] = React.useState(false)
+  const [saveFeedback, setSaveFeedback] = React.useState<{
+    type: "success" | "error"
+    message: string
+  } | null>(null)
 
   // Scan de ports
   const [scanningPorts, setScanningPorts] = React.useState(false)
@@ -52,6 +58,8 @@ export function DeviceDetailModal({
       setCustomName(device.custom_name || "")
       setNotes(device.notes || "")
       setIsKnown(device.is_known === 1)
+      setSaveFeedback(null)
+      setPortScanError(null)
       if (device.open_ports) {
         setOpenPorts(
           device.open_ports.map((p) => ({
@@ -71,6 +79,7 @@ export function DeviceDetailModal({
   const handleSaveInfo = async (e: React.FormEvent) => {
     e.preventDefault()
     setSavingInfo(true)
+    setSaveFeedback(null)
     try {
       const res = await fetch(
         `/api/devices/${encodeURIComponent(device.mac)}`,
@@ -84,10 +93,24 @@ export function DeviceDetailModal({
           }),
         }
       )
-      if (res.ok) {
-        const updated = await res.json()
-        onDeviceUpdated(updated)
+      const data = await res.json()
+      if (!res.ok) {
+        setSaveFeedback({
+          type: "error",
+          message: data.error || "Erreur lors de la sauvegarde",
+        })
+        return
       }
+      onDeviceUpdated(data)
+      setSaveFeedback({
+        type: "success",
+        message: "Modifications enregistrées avec succès",
+      })
+    } catch {
+      setSaveFeedback({
+        type: "error",
+        message: "Erreur réseau lors de la sauvegarde",
+      })
     } finally {
       setSavingInfo(false)
     }
@@ -224,6 +247,7 @@ export function DeviceDetailModal({
                 <Switch
                   checked={isKnown}
                   onCheckedChange={setIsKnown}
+                  disabled={!isAuthenticated}
                   id="is-known-switch"
                 />
                 <label
@@ -237,13 +261,30 @@ export function DeviceDetailModal({
               <Button
                 type="submit"
                 size="xs"
-                disabled={savingInfo}
+                disabled={savingInfo || !isAuthenticated}
+                title={
+                  !isAuthenticated
+                    ? "Connectez-vous en admin pour enregistrer"
+                    : ""
+                }
                 className="gap-1.5 text-xs"
               >
                 <Save className="size-3" />
                 {savingInfo ? "Sauvegarde..." : "Enregistrer"}
               </Button>
             </div>
+
+            {saveFeedback && (
+              <div
+                className={`border p-2 text-xs ${
+                  saveFeedback.type === "success"
+                    ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-500"
+                    : "border-destructive/30 bg-destructive/10 text-destructive"
+                }`}
+              >
+                {saveFeedback.message}
+              </div>
+            )}
           </form>
 
           {/* Port Scanning & Cyber Audit Tool */}
@@ -263,7 +304,12 @@ export function DeviceDetailModal({
                 variant="outline"
                 size="xs"
                 onClick={handleRunPortScan}
-                disabled={scanningPorts}
+                disabled={scanningPorts || !isAuthenticated}
+                title={
+                  !isAuthenticated
+                    ? "Connectez-vous en admin pour scanner les ports"
+                    : ""
+                }
                 className="gap-1.5 border-primary/30 text-xs text-primary hover:border-primary"
               >
                 <Scan
