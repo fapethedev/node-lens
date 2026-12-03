@@ -1,0 +1,348 @@
+"use client"
+
+import * as React from "react"
+import {
+  Activity,
+  HardDrive,
+  Tag,
+  Save,
+  Scan,
+  AlertTriangle,
+} from "lucide-react"
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { Badge } from "@/components/ui/badge"
+import { Switch } from "@/components/ui/switch"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
+import { DeviceRecord } from "@/lib/db"
+import { OpenPort } from "@/lib/network/port-scanner"
+
+interface DeviceDetailModalProps {
+  device: DeviceRecord | null
+  open: boolean
+  onClose: () => void
+  onDeviceUpdated: (updated: DeviceRecord) => void
+}
+
+export function DeviceDetailModal({
+  device,
+  open,
+  onClose,
+  onDeviceUpdated,
+}: DeviceDetailModalProps) {
+  const [customName, setCustomName] = React.useState("")
+  const [notes, setNotes] = React.useState("")
+  const [isKnown, setIsKnown] = React.useState(false)
+  const [savingInfo, setSavingInfo] = React.useState(false)
+
+  // Scan de ports
+  const [scanningPorts, setScanningPorts] = React.useState(false)
+  const [openPorts, setOpenPorts] = React.useState<OpenPort[]>([])
+  const [portScanError, setPortScanError] = React.useState<string | null>(null)
+
+  React.useEffect(() => {
+    if (device) {
+      setCustomName(device.custom_name || "")
+      setNotes(device.notes || "")
+      setIsKnown(device.is_known === 1)
+      if (device.open_ports) {
+        setOpenPorts(
+          device.open_ports.map((p) => ({
+            port: p.port,
+            service: p.service,
+            isRisky: [21, 23, 445].includes(p.port),
+          }))
+        )
+      } else {
+        setOpenPorts([])
+      }
+    }
+  }, [device])
+
+  if (!device) return null
+
+  const handleSaveInfo = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setSavingInfo(true)
+    try {
+      const res = await fetch(
+        `/api/devices/${encodeURIComponent(device.mac)}`,
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            customName: customName.trim() || null,
+            notes: notes.trim() || null,
+            isKnown,
+          }),
+        }
+      )
+      if (res.ok) {
+        const updated = await res.json()
+        onDeviceUpdated(updated)
+      }
+    } finally {
+      setSavingInfo(false)
+    }
+  }
+
+  const handleRunPortScan = async () => {
+    setScanningPorts(true)
+    setPortScanError(null)
+    try {
+      const res = await fetch("/api/devices/port-scan", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ip: device.ip }),
+      })
+      const data = await res.json()
+      if (!res.ok) {
+        setPortScanError(data.error || "Échec du scan de ports")
+        return
+      }
+
+      setOpenPorts(data.openPorts || [])
+      // Mettre à jour l'état local du device
+      onDeviceUpdated({
+        ...device,
+        open_ports: (data.openPorts || []).map((p: OpenPort) => ({
+          port: p.port,
+          service: p.service,
+          scanned_at: new Date().toISOString(),
+        })),
+      })
+    } catch {
+      setPortScanError("Erreur réseau lors du scan de ports")
+    } finally {
+      setScanningPorts(false)
+    }
+  }
+
+  const hasRiskyPorts = openPorts.some((p) => p.isRisky)
+
+  return (
+    <Dialog open={open} onOpenChange={(v) => !v && onClose()}>
+      <DialogContent className="max-h-[90vh] overflow-y-auto border-primary/20 bg-card sm:max-w-xl">
+        <DialogHeader>
+          <div className="flex items-center justify-between gap-2">
+            <DialogTitle className="flex items-center gap-2 font-heading text-base text-foreground">
+              <HardDrive className="size-4 text-primary" />
+              {device.custom_name || device.hostname || device.ip}
+            </DialogTitle>
+            <Badge
+              variant={device.is_known ? "outline" : "destructive"}
+              className="font-mono text-[10px] uppercase"
+            >
+              {device.is_known ? "Approuvé" : "Non Approuvé / Inconnu"}
+            </Badge>
+          </div>
+          <DialogDescription className="font-mono text-xs text-muted-foreground">
+            MAC: {device.mac} • {device.vendor || "Constructeur générique"}
+          </DialogDescription>
+        </DialogHeader>
+
+        <div className="space-y-5 py-2">
+          {/* Identity & Technical Metadata */}
+          <div className="grid grid-cols-2 gap-3 border border-border/50 bg-muted/40 p-3 font-mono text-xs">
+            <div>
+              <span className="block text-[10px] text-muted-foreground uppercase">
+                Adresse IPv4
+              </span>
+              <span className="font-bold text-foreground">{device.ip}</span>
+            </div>
+            <div>
+              <span className="block text-[10px] text-muted-foreground uppercase">
+                Nom d'hôte (mDNS/DNS)
+              </span>
+              <span className="block truncate text-foreground">
+                {device.hostname || "Non résolu"}
+              </span>
+            </div>
+            <div>
+              <span className="block text-[10px] text-muted-foreground uppercase">
+                Premier contact
+              </span>
+              <span className="text-muted-foreground">
+                {new Date(device.first_seen).toLocaleString()}
+              </span>
+            </div>
+            <div>
+              <span className="block text-[10px] text-muted-foreground uppercase">
+                Dernière activité
+              </span>
+              <span className="text-muted-foreground">
+                {new Date(device.last_seen).toLocaleString()}
+              </span>
+            </div>
+          </div>
+
+          {/* Device Custom Metadata Form */}
+          <form
+            onSubmit={handleSaveInfo}
+            className="space-y-3 border border-border/60 bg-card p-3"
+          >
+            <h4 className="flex items-center gap-1.5 font-heading text-xs font-semibold text-foreground uppercase">
+              <Tag className="size-3.5 text-primary" />
+              Classification & Alias Utilisateur
+            </h4>
+
+            <div className="space-y-1">
+              <label className="text-[11px] text-muted-foreground uppercase">
+                Surnom / Alias
+              </label>
+              <Input
+                type="text"
+                placeholder="Ex: Mon Laptop, Caméra Salon, NAS Synology..."
+                value={customName}
+                onChange={(e) => setCustomName(e.target.value)}
+                className="font-mono text-xs"
+              />
+            </div>
+
+            <div className="space-y-1">
+              <label className="text-[11px] text-muted-foreground uppercase">
+                Notes de sécurité / Rôle
+              </label>
+              <textarea
+                rows={2}
+                placeholder="Remarques de sécurité, propriétaire, équipement autorisé..."
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+                className="w-full rounded-none border border-input bg-background p-2 font-mono text-xs focus-visible:ring-1 focus-visible:ring-primary focus-visible:outline-none"
+              />
+            </div>
+
+            <div className="flex items-center justify-between pt-1">
+              <div className="flex items-center gap-2">
+                <Switch
+                  checked={isKnown}
+                  onCheckedChange={setIsKnown}
+                  id="is-known-switch"
+                />
+                <label
+                  htmlFor="is-known-switch"
+                  className="cursor-pointer text-xs font-medium"
+                >
+                  Appareil de confiance (approuvé sur ce réseau)
+                </label>
+              </div>
+
+              <Button
+                type="submit"
+                size="xs"
+                disabled={savingInfo}
+                className="gap-1.5 text-xs"
+              >
+                <Save className="size-3" />
+                {savingInfo ? "Sauvegarde..." : "Enregistrer"}
+              </Button>
+            </div>
+          </form>
+
+          {/* Port Scanning & Cyber Audit Tool */}
+          <div className="space-y-3 border border-border/60 bg-card p-3">
+            <div className="flex items-center justify-between">
+              <div>
+                <h4 className="flex items-center gap-1.5 font-heading text-xs font-semibold text-foreground uppercase">
+                  <Activity className="size-3.5 text-primary" />
+                  Audit des Ports TCP & Services Ouverts
+                </h4>
+                <p className="text-[11px] text-muted-foreground">
+                  Scan actif des ports réseau usuels (SSH, HTTP, Telnet, RTSP,
+                  SMB...)
+                </p>
+              </div>
+              <Button
+                variant="outline"
+                size="xs"
+                onClick={handleRunPortScan}
+                disabled={scanningPorts}
+                className="gap-1.5 border-primary/30 text-xs text-primary hover:border-primary"
+              >
+                <Scan
+                  className={`size-3.5 ${scanningPorts ? "animate-spin" : ""}`}
+                />
+                {scanningPorts ? "Scan en cours..." : "Scanner les ports"}
+              </Button>
+            </div>
+
+            {portScanError && (
+              <div className="rounded border border-destructive/30 bg-destructive/10 p-2 text-xs text-destructive">
+                {portScanError}
+              </div>
+            )}
+
+            {hasRiskyPorts && (
+              <div className="flex items-center gap-2 border border-rose-500/30 bg-rose-500/10 p-2.5 text-xs text-rose-500">
+                <AlertTriangle className="size-4 shrink-0" />
+                <span>
+                  Avertissement : des ports potentiellement vulnérables ou non
+                  chiffrés (ex: Telnet 23 / FTP 21) sont ouverts sur cet
+                  appareil !
+                </span>
+              </div>
+            )}
+
+            <div className="space-y-1.5">
+              {openPorts.map((p) => (
+                <div
+                  key={p.port}
+                  className={`flex items-center justify-between border p-2 font-mono text-xs ${
+                    p.isRisky
+                      ? "border-rose-500/40 bg-rose-500/5 text-rose-500"
+                      : "border-border/60 bg-muted/30 text-foreground"
+                  }`}
+                >
+                  <div className="flex items-center gap-2">
+                    <span className="font-bold text-primary">
+                      Port {p.port}
+                    </span>
+                    <span>•</span>
+                    <span className="font-medium">{p.service}</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    {p.isRisky ? (
+                      <Badge
+                        variant="destructive"
+                        className="px-1.5 py-0 text-[10px]"
+                      >
+                        RISQUE ÉLEVÉ
+                      </Badge>
+                    ) : (
+                      <Badge
+                        variant="outline"
+                        className="border-emerald-500/40 px-1.5 py-0 text-[10px] text-emerald-500"
+                      >
+                        OUVERT
+                      </Badge>
+                    )}
+                  </div>
+                </div>
+              ))}
+
+              {openPorts.length === 0 && !scanningPorts && (
+                <p className="py-3 text-center text-xs text-muted-foreground italic">
+                  Aucun port ouvert détecté sur les services scannés, ou aucun
+                  scan n'a encore été lancé.
+                </p>
+              )}
+            </div>
+          </div>
+        </div>
+
+        <DialogFooter>
+          <Button variant="outline" onClick={onClose} className="text-xs">
+            Fermer
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}
