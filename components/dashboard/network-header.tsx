@@ -16,10 +16,13 @@ import { Progress } from "@/components/ui/progress"
 import { ThemeToggle } from "@/components/theme-toggle"
 import { AuthModal } from "@/components/auth-modal"
 import { SystemDiagnosticsModal } from "@/components/dashboard/system-diagnostics"
+import { WatchdogModal } from "@/components/dashboard/watchdog-modal"
 import { ActiveWifiStatus } from "@/lib/network/wifi"
+import type { WatchdogStatus } from "@/lib/network/watchdog"
 
 interface NetworkHeaderProps {
   wifiStatus: ActiveWifiStatus | null
+  watchdogStatus?: WatchdogStatus | null
   isScanning: boolean
   scanProgress: number
   scanMessage: string
@@ -34,10 +37,13 @@ interface NetworkHeaderProps {
   ) => void
   onTriggerScan: () => void
   onRefreshWifiStatus: () => void
+  onRefreshWatchdog?: () => void
+  onRefreshDevices?: () => void
 }
 
 export function NetworkHeader({
   wifiStatus,
+  watchdogStatus = null,
   isScanning,
   scanProgress,
   scanMessage,
@@ -49,6 +55,8 @@ export function NetworkHeader({
   onAuthChange,
   onTriggerScan,
   onRefreshWifiStatus,
+  onRefreshWatchdog,
+  onRefreshDevices,
 }: NetworkHeaderProps) {
   return (
     <header className="sticky top-0 z-30 border-b border-border/80 bg-card/60 px-4 py-3 backdrop-blur-md sm:px-6">
@@ -83,6 +91,12 @@ export function NetworkHeader({
 
           {/* Mobile Right Controls */}
           <div className="flex items-center gap-2 md:hidden">
+            <WatchdogModal
+              status={watchdogStatus}
+              isAuthenticated={isAuthenticated}
+              onRefresh={() => onRefreshWatchdog?.()}
+              onDevicesNeedRefresh={() => onRefreshDevices?.()}
+            />
             <SystemDiagnosticsModal />
             <AuthModal
               isAuthenticated={isAuthenticated}
@@ -177,6 +191,12 @@ export function NetworkHeader({
           </Button>
 
           <div className="hidden items-center gap-2 md:flex">
+            <WatchdogModal
+              status={watchdogStatus}
+              isAuthenticated={isAuthenticated}
+              onRefresh={() => onRefreshWatchdog?.()}
+              onDevicesNeedRefresh={() => onRefreshDevices?.()}
+            />
             <SystemDiagnosticsModal />
             <AuthModal
               isAuthenticated={isAuthenticated}
