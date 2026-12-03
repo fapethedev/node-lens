@@ -1,14 +1,7 @@
 "use client"
 
 import * as React from "react"
-import {
-  Activity,
-  HardDrive,
-  Tag,
-  Save,
-  Scan,
-  AlertTriangle,
-} from "lucide-react"
+import { Activity, Tag, Save, Scan, AlertTriangle } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
@@ -22,7 +15,12 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import { DeviceRecord } from "@/lib/db"
-import { OpenPort } from "@/lib/network/port-scanner"
+import {
+  OpenPort,
+  PortProfile,
+  RISKY_PORT_NUMBERS,
+} from "@/lib/network/port-scanner"
+import { DeviceCategoryIcon } from "@/components/dashboard/device-category-icon"
 
 interface DeviceDetailModalProps {
   device: DeviceRecord | null
@@ -30,6 +28,17 @@ interface DeviceDetailModalProps {
   isAuthenticated?: boolean
   onClose: () => void
   onDeviceUpdated: (updated: DeviceRecord) => void
+}
+
+function parseCustomPortsInput(raw: string): number[] {
+  return Array.from(
+    new Set(
+      raw
+        .split(/[\s,;]+/)
+        .map((v) => Number(v.trim()))
+        .filter((n) => Number.isInteger(n) && n >= 1 && n <= 65535)
+    )
+  ).slice(0, 128)
 }
 
 export function DeviceDetailModal({
@@ -48,9 +57,13 @@ export function DeviceDetailModal({
     message: string
   } | null>(null)
 
-  // Scan de ports
+  // Scan de ports & profils
+  const [portProfile, setPortProfile] = React.useState<PortProfile>("quick")
+  const [customPortsText, setCustomPortsText] =
+    React.useState("22, 80, 443, 8080")
   const [scanningPorts, setScanningPorts] = React.useState(false)
   const [openPorts, setOpenPorts] = React.useState<OpenPort[]>([])
+  const [newlyOpenedPorts, setNewlyOpenedPorts] = React.useState<number[]>([])
   const [portScanError, setPortScanError] = React.useState<string | null>(null)
 
   React.useEffect(() => {
@@ -60,12 +73,14 @@ export function DeviceDetailModal({
       setIsKnown(device.is_known === 1)
       setSaveFeedback(null)
       setPortScanError(null)
+      setNewlyOpenedPorts([])
       if (device.open_ports) {
         setOpenPorts(
           device.open_ports.map((p) => ({
             port: p.port,
             service: p.service,
-            isRisky: [21, 23, 445].includes(p.port),
+            banner: p.banner || null,
+            isRisky: RISKY_PORT_NUMBERS.has(p.port),
           }))
         )
       } else {
@@ -119,11 +134,31 @@ export function DeviceDetailModal({
   const handleRunPortScan = async () => {
     setScanningPorts(true)
     setPortScanError(null)
+    setNewlyOpenedPorts([])
+
+    const customPorts =
+      portProfile === "custom"
+        ? parseCustomPortsInput(customPortsText)
+        : undefined
+    if (
+      portProfile === "custom" &&
+      (!customPorts || customPorts.length === 0)
+    ) {
+      setPortScanError("Veuillez saisir au moins un port TCP valide (1-65535)")
+      setScanningPorts(false)
+      return
+    }
+
     try {
       const res = await fetch("/api/devices/port-scan", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ip: device.ip }),
+        body: JSON.stringify({
+          ip: device.ip,
+          profile: portProfile,
+          ports: customPorts,
+          grabBanners: true,
+        }),
       })
       const data = await res.json()
       if (!res.ok) {
@@ -132,12 +167,13 @@ export function DeviceDetailModal({
       }
 
       setOpenPorts(data.openPorts || [])
-      // Mettre à jour l'état local du device
+      setNewlyOpenedPorts(data.newlyOpenedPorts || [])
       onDeviceUpdated({
         ...device,
         open_ports: (data.openPorts || []).map((p: OpenPort) => ({
           port: p.port,
           service: p.service,
+          banner: p.banner || null,
           scanned_at: new Date().toISOString(),
         })),
       })
@@ -156,15 +192,25 @@ export function DeviceDetailModal({
         <DialogHeader>
           <div className="flex items-center justify-between gap-2">
             <DialogTitle className="flex items-center gap-2 font-heading text-base text-foreground">
-              <HardDrive className="size-4 text-primary" />
+              <DeviceCategoryIcon category={device.device_type} />
               {device.custom_name || device.hostname || device.ip}
             </DialogTitle>
-            <Badge
-              variant={device.is_known ? "outline" : "destructive"}
-              className="font-mono text-[10px] uppercase"
-            >
-              {device.is_known ? "Approuvé" : "Non Approuvé / Inconnu"}
-            </Badge>
+            <div className="flex items-center gap-1.5">
+              {device.device_type && device.device_type !== "unknown" && (
+                <Badge
+                  variant="secondary"
+                  className="font-mono text-[10px] uppercase"
+                >
+                  {device.device_type}
+                </Badge>
+              )}
+              <Badge
+                variant={device.is_known ? "outline" : "destructive"}
+                className="font-mono text-[10px] uppercase"
+              >
+                {device.is_known ? "Approuvé" : "Non Approuvé / Inconnu"}
+              </Badge>
+            </div>
           </div>
           <DialogDescription className="font-mono text-xs text-muted-foreground">
             MAC: {device.mac} • {device.vendor || "Constructeur générique"}
@@ -289,15 +335,14 @@ export function DeviceDetailModal({
 
           {/* Port Scanning & Cyber Audit Tool */}
           <div className="space-y-3 border border-border/60 bg-card p-3">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <h4 className="flex items-center gap-1.5 font-heading text-xs font-semibold text-foreground uppercase">
                   <Activity className="size-3.5 text-primary" />
-                  Audit des Ports TCP & Services Ouverts
+                  Audit des Ports TCP & Bannières
                 </h4>
                 <p className="text-[11px] text-muted-foreground">
-                  Scan actif des ports réseau usuels (SSH, HTTP, Telnet, RTSP,
-                  SMB...)
+                  Scan ciblé par profil avec détection des nouveaux services
                 </p>
               </div>
               <Button
@@ -310,7 +355,7 @@ export function DeviceDetailModal({
                     ? "Connectez-vous en admin pour scanner les ports"
                     : ""
                 }
-                className="gap-1.5 border-primary/30 text-xs text-primary hover:border-primary"
+                className="gap-1.5 self-start border-primary/30 text-xs text-primary hover:border-primary sm:self-auto"
               >
                 <Scan
                   className={`size-3.5 ${scanningPorts ? "animate-spin" : ""}`}
@@ -319,9 +364,52 @@ export function DeviceDetailModal({
               </Button>
             </div>
 
+            {/* Profile Selector */}
+            <div className="flex flex-wrap items-center gap-1.5">
+              {(
+                [
+                  { id: "quick", label: "Rapide" },
+                  { id: "iot", label: "IoT & Caméras" },
+                  { id: "server", label: "Serveurs & DB" },
+                  { id: "custom", label: "Personnalisé" },
+                ] as const
+              ).map((prof) => (
+                <Button
+                  key={prof.id}
+                  type="button"
+                  size="xs"
+                  variant={portProfile === prof.id ? "default" : "outline"}
+                  onClick={() => setPortProfile(prof.id)}
+                  className="text-[11px]"
+                >
+                  {prof.label}
+                </Button>
+              ))}
+            </div>
+
+            {portProfile === "custom" && (
+              <Input
+                type="text"
+                placeholder="Ports séparés par des virgules (ex: 22, 80, 443, 8080)"
+                value={customPortsText}
+                onChange={(e) => setCustomPortsText(e.target.value)}
+                className="font-mono text-xs"
+              />
+            )}
+
             {portScanError && (
               <div className="rounded border border-destructive/30 bg-destructive/10 p-2 text-xs text-destructive">
                 {portScanError}
+              </div>
+            )}
+
+            {newlyOpenedPorts.length > 0 && (
+              <div className="flex items-center gap-2 border border-amber-500/30 bg-amber-500/10 p-2.5 text-xs text-amber-500">
+                <AlertTriangle className="size-4 shrink-0" />
+                <span>
+                  Nouveaux ports détectés depuis le dernier scan :{" "}
+                  {newlyOpenedPorts.join(", ")}
+                </span>
               </div>
             )}
 
@@ -330,48 +418,65 @@ export function DeviceDetailModal({
                 <AlertTriangle className="size-4 shrink-0" />
                 <span>
                   Avertissement : des ports potentiellement vulnérables ou non
-                  chiffrés (ex: Telnet 23 / FTP 21) sont ouverts sur cet
-                  appareil !
+                  chiffrés sont ouverts sur cet appareil !
                 </span>
               </div>
             )}
 
             <div className="space-y-1.5">
-              {openPorts.map((p) => (
-                <div
-                  key={p.port}
-                  className={`flex items-center justify-between border p-2 font-mono text-xs ${
-                    p.isRisky
-                      ? "border-rose-500/40 bg-rose-500/5 text-rose-500"
-                      : "border-border/60 bg-muted/30 text-foreground"
-                  }`}
-                >
-                  <div className="flex items-center gap-2">
-                    <span className="font-bold text-primary">
-                      Port {p.port}
-                    </span>
-                    <span>•</span>
-                    <span className="font-medium">{p.service}</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    {p.isRisky ? (
-                      <Badge
-                        variant="destructive"
-                        className="px-1.5 py-0 text-[10px]"
-                      >
-                        RISQUE ÉLEVÉ
-                      </Badge>
-                    ) : (
-                      <Badge
-                        variant="outline"
-                        className="border-emerald-500/40 px-1.5 py-0 text-[10px] text-emerald-500"
-                      >
-                        OUVERT
-                      </Badge>
+              {openPorts.map((p) => {
+                const isNewPort = newlyOpenedPorts.includes(p.port)
+                return (
+                  <div
+                    key={p.port}
+                    className={`flex flex-col gap-1 border p-2 font-mono text-xs ${
+                      p.isRisky
+                        ? "border-rose-500/40 bg-rose-500/5 text-rose-500"
+                        : "border-border/60 bg-muted/30 text-foreground"
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <span className="font-bold text-primary">
+                          Port {p.port}
+                        </span>
+                        <span>•</span>
+                        <span className="font-medium">{p.service}</span>
+                        {isNewPort && (
+                          <Badge
+                            variant="outline"
+                            className="border-amber-500/50 px-1 py-0 text-[9px] text-amber-500"
+                          >
+                            NOUVEAU
+                          </Badge>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-2">
+                        {p.isRisky ? (
+                          <Badge
+                            variant="destructive"
+                            className="px-1.5 py-0 text-[10px]"
+                          >
+                            RISQUE ÉLEVÉ
+                          </Badge>
+                        ) : (
+                          <Badge
+                            variant="outline"
+                            className="border-emerald-500/40 px-1.5 py-0 text-[10px] text-emerald-500"
+                          >
+                            OUVERT
+                          </Badge>
+                        )}
+                      </div>
+                    </div>
+                    {p.banner && (
+                      <div className="truncate text-[10px] text-muted-foreground">
+                        Bannière : {p.banner}
+                      </div>
                     )}
                   </div>
-                </div>
-              ))}
+                )
+              })}
 
               {openPorts.length === 0 && !scanningPorts && (
                 <p className="py-3 text-center text-xs text-muted-foreground italic">
