@@ -1,11 +1,19 @@
 import { NextRequest, NextResponse } from "next/server"
 import { getSavedConnections, forgetSavedConnection } from "@/lib/network/wifi"
-import { checkAuth } from "@/lib/security/auth"
+import {
+  checkAuth,
+  checkReadAuth,
+  unauthorizedResponse,
+} from "@/lib/security/auth"
 import { z } from "zod"
 
 export const dynamic = "force-dynamic"
 
-export async function GET() {
+export async function GET(req: NextRequest) {
+  if (!(await checkReadAuth(req))) {
+    return unauthorizedResponse()
+  }
+
   const connections = await getSavedConnections()
   return NextResponse.json({ connections })
 }
@@ -15,11 +23,9 @@ const deleteSavedSchema = z.object({
 })
 
 export async function DELETE(req: NextRequest) {
-  const isAuth = await checkAuth()
-  if (!isAuth) {
-    return NextResponse.json(
-      { error: "Authentification requise pour supprimer un profil Wi-Fi" },
-      { status: 401 }
+  if (!(await checkAuth(req))) {
+    return unauthorizedResponse(
+      "Authentification requise pour supprimer un profil Wi-Fi"
     )
   }
 

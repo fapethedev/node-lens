@@ -18,6 +18,9 @@ export default function NodeLensDashboard() {
   )
   const [devices, setDevices] = React.useState<DeviceRecord[]>([])
   const [isAuthenticated, setIsAuthenticated] = React.useState(false)
+  const [needsSetup, setNeedsSetup] = React.useState(false)
+  const [localNoAuthActive, setLocalNoAuthActive] = React.useState(false)
+  const [authModalOpen, setAuthModalOpen] = React.useState(false)
   const [activeTab, setActiveTab] = React.useState<
     "devices" | "wifi" | "security"
   >("devices")
@@ -67,11 +70,27 @@ export default function NodeLensDashboard() {
       if (res.ok) {
         const data = await res.json()
         setIsAuthenticated(!!data.authenticated)
+        setNeedsSetup(!!data.needsSetup)
+        setLocalNoAuthActive(!!data.localNoAuthActive)
+        if (data.needsSetup && !data.authenticated) {
+          setAuthModalOpen(true)
+        }
       }
     } catch {
       setIsAuthenticated(false)
     }
   }, [])
+
+  const handleAuthChange = (
+    auth: boolean,
+    meta?: { needsSetup?: boolean; localNoAuthActive?: boolean }
+  ) => {
+    setIsAuthenticated(auth)
+    if (meta?.needsSetup !== undefined) setNeedsSetup(meta.needsSetup)
+    if (meta?.localNoAuthActive !== undefined) {
+      setLocalNoAuthActive(meta.localNoAuthActive)
+    }
+  }
 
   React.useEffect(() => {
     fetchWifiStatus()
@@ -82,6 +101,10 @@ export default function NodeLensDashboard() {
   // Lancement du scan réseau en streaming via SSE
   const startNetworkScan = async () => {
     if (isScanning) return
+    if (!isAuthenticated) {
+      setAuthModalOpen(true)
+      return
+    }
     setIsScanning(true)
     setScanProgress(5)
     setScanMessage("Démarrage de la séquence de découverte...")
@@ -89,6 +112,9 @@ export default function NodeLensDashboard() {
     try {
       const response = await fetch("/api/scan/live")
       if (!response.ok) {
+        if (response.status === 401) {
+          setAuthModalOpen(true)
+        }
         const errJson = await response.json().catch(() => ({}))
         setScanMessage(errJson.error || "Erreur lors du démarrage du scan")
         setIsScanning(false)
@@ -185,7 +211,11 @@ export default function NodeLensDashboard() {
         scanProgress={scanProgress}
         scanMessage={scanMessage}
         isAuthenticated={isAuthenticated}
-        onAuthChange={setIsAuthenticated}
+        needsSetup={needsSetup}
+        localNoAuthActive={localNoAuthActive}
+        authModalOpen={authModalOpen}
+        onAuthModalOpenChange={setAuthModalOpen}
+        onAuthChange={handleAuthChange}
         onTriggerScan={startNetworkScan}
         onRefreshWifiStatus={fetchWifiStatus}
       />

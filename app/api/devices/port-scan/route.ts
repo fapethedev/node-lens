@@ -2,11 +2,18 @@ import { NextRequest, NextResponse } from "next/server"
 import { scanPorts } from "@/lib/network/port-scanner"
 import { savePortScanResults, getAllDevices } from "@/lib/db"
 import { portScanRequestSchema } from "@/lib/security/validator"
-import { rateLimit } from "@/lib/security/rate-limiter"
+import { rateLimit, getClientKey } from "@/lib/security/rate-limiter"
+import { checkAuth, unauthorizedResponse } from "@/lib/security/auth"
 
 export async function POST(req: NextRequest) {
-  const clientIp = req.headers.get("x-forwarded-for") || "127.0.0.1"
-  const limiter = rateLimit(`port_scan_${clientIp}`, 10, 60_000)
+  if (!(await checkAuth(req))) {
+    return unauthorizedResponse(
+      "Authentification requise pour lancer un scan de ports"
+    )
+  }
+
+  const clientKey = getClientKey(req)
+  const limiter = rateLimit(`port_scan_${clientKey}`, 10, 60_000)
 
   if (!limiter.success) {
     return NextResponse.json(
@@ -31,7 +38,6 @@ export async function POST(req: NextRequest) {
     const { ip, ports } = parsed.data
     const openPorts = await scanPorts(ip, ports)
 
-    // Si l'appareil existe en base de données, sauvegarder les résultats
     const all = getAllDevices()
     const matched = all.find((d) => d.ip === ip)
     if (matched) {

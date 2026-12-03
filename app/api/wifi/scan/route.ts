@@ -1,12 +1,27 @@
 import { NextRequest, NextResponse } from "next/server"
 import { scanWifiNetworks } from "@/lib/network/wifi"
-import { rateLimit } from "@/lib/security/rate-limiter"
+import { rateLimit, getClientKey } from "@/lib/security/rate-limiter"
+import {
+  checkAuth,
+  checkReadAuth,
+  unauthorizedResponse,
+} from "@/lib/security/auth"
 
 export const dynamic = "force-dynamic"
 
 export async function GET(req: NextRequest) {
-  const ip = req.headers.get("x-forwarded-for") || "127.0.0.1"
-  const limiter = rateLimit(`wifi_scan_${ip}`, 15, 60_000)
+  const { searchParams } = new URL(req.url)
+  const rescan = searchParams.get("rescan") !== "false"
+
+  const authorized = rescan ? await checkAuth(req) : await checkReadAuth(req)
+  if (!authorized) {
+    return unauthorizedResponse(
+      "Authentification requise pour lancer un scan Wi-Fi actif"
+    )
+  }
+
+  const clientKey = getClientKey(req)
+  const limiter = rateLimit(`wifi_scan_${clientKey}`, 15, 60_000)
 
   if (!limiter.success) {
     return NextResponse.json(
@@ -17,9 +32,6 @@ export async function GET(req: NextRequest) {
       { status: 429 }
     )
   }
-
-  const { searchParams } = new URL(req.url)
-  const rescan = searchParams.get("rescan") !== "false"
 
   try {
     const networks = await scanWifiNetworks(rescan)

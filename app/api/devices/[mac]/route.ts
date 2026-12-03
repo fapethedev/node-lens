@@ -1,11 +1,20 @@
 import { NextRequest, NextResponse } from "next/server"
 import { getDeviceByMac, updateDeviceInfo } from "@/lib/db"
 import { macSchema, deviceUpdateSchema } from "@/lib/security/validator"
+import {
+  checkAuth,
+  checkReadAuth,
+  unauthorizedResponse,
+} from "@/lib/security/auth"
 
 export async function GET(
-  _req: NextRequest,
+  req: NextRequest,
   props: { params: Promise<{ mac: string }> }
 ) {
+  if (!(await checkReadAuth(req))) {
+    return unauthorizedResponse()
+  }
+
   const params = await props.params
   const parsedMac = macSchema.safeParse(params.mac)
   if (!parsedMac.success) {
@@ -24,6 +33,12 @@ export async function PATCH(
   req: NextRequest,
   props: { params: Promise<{ mac: string }> }
 ) {
+  if (!(await checkAuth(req))) {
+    return unauthorizedResponse(
+      "Authentification requise pour modifier un appareil"
+    )
+  }
+
   const params = await props.params
   const parsedMac = macSchema.safeParse(params.mac)
   if (!parsedMac.success) {
