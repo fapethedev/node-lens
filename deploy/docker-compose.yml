@@ -1,0 +1,20 @@
+services:
+  nodelens:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    container_name: nodelens
+    network_mode: host
+    restart: unless-stopped
+    cap_add:
+      - NET_ADMIN
+      - NET_RAW
+    environment:
+      - NODE_ENV=production
+      - PORT=3000
+      - HOSTNAME=127.0.0.1
+      - NODELENS_DATA_DIR=/app/data
+      - LOCAL_NO_AUTH=false
+    volumes:
+      - ../data:/app/data
+      - /run/dbus:/run/dbus:ro
