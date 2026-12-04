@@ -18,15 +18,15 @@ interface I18nContextValue {
 const STORAGE_KEY = "nodelens_locale"
 
 const I18nContext = React.createContext<I18nContextValue>({
-  locale: "fr",
+  locale: "en",
   setLocale: () => {},
   toggleLocale: () => {},
-  t: getDictionary("fr"),
+  t: getDictionary("en"),
 })
 
 export function I18nProvider({
   children,
-  defaultLocale = "fr",
+  defaultLocale = "en",
 }: {
   children: React.ReactNode
   defaultLocale?: Locale
@@ -39,11 +39,7 @@ export function I18nProvider({
       const resolved = resolveLocale(saved)
       setLocaleState(resolved)
       document.documentElement.lang = resolved
-      return
     }
-    const navLang = resolveLocale(window.navigator.language)
-    setLocaleState(navLang)
-    document.documentElement.lang = navLang
   }, [])
 
   const setLocale = React.useCallback((next: Locale) => {

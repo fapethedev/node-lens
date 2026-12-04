@@ -23,7 +23,13 @@ import {
 import type { SystemDiagnostics } from "@/lib/system/binaries"
 import { useI18n } from "@/lib/i18n/context"
 
-export function SystemDiagnosticsModal() {
+export function SystemDiagnosticsModal({
+  triggerLabel,
+  triggerClassName,
+}: {
+  triggerLabel?: string
+  triggerClassName?: string
+} = {}) {
   const { t } = useI18n()
   const [open, setOpen] = React.useState(false)
   const [data, setData] = React.useState<SystemDiagnostics | null>(null)
@@ -57,15 +63,19 @@ export function SystemDiagnosticsModal() {
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button
-          variant="outline"
-          size="icon-sm"
-          title="Diagnostic Système & Binaires Linux"
-          className="border-primary/20 text-foreground hover:border-primary/50"
+        <button
+          type="button"
+          title={t.diagnostics.title}
+          aria-label={triggerLabel || t.diagnostics.title}
+          className={triggerClassName || "nl-nav-tool-btn"}
         >
-          <Cpu className="size-4 text-primary" />
-          <span className="sr-only">Diagnostic Système</span>
-        </Button>
+          <Cpu className="size-3.5 text-[#b11226]" aria-hidden="true" />
+          {triggerLabel ? (
+            <span>{triggerLabel}</span>
+          ) : (
+            <span className="sr-only">{t.diagnostics.title}</span>
+          )}
+        </button>
       </DialogTrigger>
       <DialogContent className="max-h-[85vh] overflow-y-auto border-primary/20 bg-card sm:max-w-xl">
         <DialogHeader>

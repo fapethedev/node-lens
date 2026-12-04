@@ -1,31 +1,7 @@
 "use client"
 
 import * as React from "react"
-import {
-  History,
-  Download,
-  FileJson,
-  FileSpreadsheet,
-  FileText,
-  RefreshCw,
-} from "lucide-react"
-import { Button } from "@/components/ui/button"
-import { Badge } from "@/components/ui/badge"
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card"
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table"
+import { FileJson, FileSpreadsheet, FileText, RefreshCw } from "lucide-react"
 import type { ScanSessionRecord } from "@/lib/db"
 import { useI18n } from "@/lib/i18n/context"
 
@@ -41,6 +17,7 @@ export function ScanHistory({
   loading = false,
 }: ScanHistoryProps) {
   const { t } = useI18n()
+
   const triggerDownload = async (format: "json" | "csv" | "md") => {
     const res = await fetch(`/api/export?format=${format}`)
     if (!res.ok) return
@@ -58,159 +35,133 @@ export function ScanHistory({
 
   return (
     <div className="space-y-6">
-      {/* Export Reports Card */}
-      <Card className="border-primary/20 bg-card/60">
-        <CardHeader className="border-b border-border/40 pb-3">
-          <CardTitle className="flex items-center gap-2 font-heading text-base text-foreground">
-            <Download className="size-4 text-primary" />
+      {/* Export Actions Row */}
+      <div className="flex flex-wrap items-center justify-between gap-4 border border-[rgba(239,239,239,0.14)] bg-[#14151a] p-5">
+        <div>
+          <h3 className="font-sans text-base font-medium text-[#efefef]">
             {t.history.exportTitle}
-          </CardTitle>
-          <CardDescription className="text-xs">
+          </h3>
+          <p className="mt-1 font-mono text-xs text-[#98989e]">
             {t.history.exportDesc}
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="flex flex-wrap gap-3 pt-4">
-          <Button
-            variant="outline"
-            size="sm"
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
             onClick={() => triggerDownload("csv")}
-            className="gap-2 border-primary/30 text-xs hover:border-primary"
+            className="btn btn--secondary"
           >
-            <FileSpreadsheet className="size-4 text-emerald-500" />
-            {t.history.exportCsv}
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
+            <FileSpreadsheet
+              className="size-4 text-emerald-400"
+              aria-hidden="true"
+            />
+            <span>{t.history.exportCsv}</span>
+          </button>
+          <button
+            type="button"
             onClick={() => triggerDownload("json")}
-            className="gap-2 border-primary/30 text-xs hover:border-primary"
+            className="btn btn--secondary"
           >
-            <FileJson className="size-4 text-amber-500" />
-            {t.history.exportJson}
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
+            <FileJson className="size-4 text-amber-400" aria-hidden="true" />
+            <span>{t.history.exportJson}</span>
+          </button>
+          <button
+            type="button"
             onClick={() => triggerDownload("md")}
-            className="gap-2 border-primary/30 text-xs hover:border-primary"
+            className="btn btn--secondary"
           >
-            <FileText className="size-4 text-primary" />
-            {t.history.exportMd}
-          </Button>
-        </CardContent>
-      </Card>
+            <FileText className="size-4 text-[#b11226]" aria-hidden="true" />
+            <span>{t.history.exportMd}</span>
+          </button>
+        </div>
+      </div>
 
-      {/* Scan Sessions History */}
-      <Card className="border-border/70 bg-card">
-        <CardHeader className="border-b border-border/40 pb-3">
-          <div className="flex items-center justify-between">
-            <div>
-              <CardTitle className="flex items-center gap-2 font-heading text-base text-foreground">
-                <History className="size-4 text-primary" />
-                {t.history.sessionsTitle} ({sessions.length})
-              </CardTitle>
-              <CardDescription className="text-xs">
-                {t.history.sessionsDesc}
-              </CardDescription>
-            </div>
-            <Button
-              variant="outline"
-              size="xs"
-              onClick={onRefresh}
-              disabled={loading}
-              className="gap-1.5 text-xs"
-            >
-              <RefreshCw
-                className={`size-3.5 ${loading ? "animate-spin" : ""}`}
-              />
-              {t.common.refresh}
-            </Button>
-          </div>
-        </CardHeader>
-        <CardContent className="pt-4">
-          {sessions.length > 0 ? (
-            <div className="overflow-x-auto border border-border/60">
-              <Table>
-                <TableHeader className="bg-muted/40">
-                  <TableRow className="border-border/60 hover:bg-transparent">
-                    <TableHead className="font-mono text-[11px] uppercase">
-                      {t.history.colStart}
-                    </TableHead>
-                    <TableHead className="font-mono text-[11px] uppercase">
-                      {t.history.colIfaceCidr}
-                    </TableHead>
-                    <TableHead className="font-mono text-[11px] uppercase">
-                      {t.history.colDuration}
-                    </TableHead>
-                    <TableHead className="font-mono text-[11px] uppercase">
-                      {t.history.colDevices}
-                    </TableHead>
-                    <TableHead className="font-mono text-[11px] uppercase">
-                      {t.history.colNew}
-                    </TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {sessions.map((s) => {
-                    const durationSec =
-                      s.completed_at && s.started_at
-                        ? Math.max(
-                            0,
-                            Math.round(
-                              (new Date(s.completed_at).getTime() -
-                                new Date(s.started_at).getTime()) /
-                                1000
-                            )
-                          )
-                        : null
-                    return (
-                      <TableRow key={s.id} className="font-mono text-xs">
-                        <TableCell>
-                          {new Date(s.started_at).toLocaleString()}
-                        </TableCell>
-                        <TableCell>
-                          <span className="font-semibold text-foreground">
-                            {s.interface || "N/A"}
-                          </span>
-                          {s.cidr && (
-                            <span className="ml-1.5 text-muted-foreground">
-                              ({s.cidr})
-                            </span>
-                          )}
-                        </TableCell>
-                        <TableCell>
-                          {durationSec !== null ? `${durationSec}s` : "—"}
-                        </TableCell>
-                        <TableCell>
-                          <Badge variant="secondary" className="text-[10px]">
-                            {s.devices_count}
-                          </Badge>
-                        </TableCell>
-                        <TableCell>
-                          {s.new_devices_count > 0 ? (
-                            <Badge
-                              variant="destructive"
-                              className="text-[10px]"
-                            >
-                              +{s.new_devices_count}
-                            </Badge>
-                          ) : (
-                            <span className="text-muted-foreground">0</span>
-                          )}
-                        </TableCell>
-                      </TableRow>
-                    )
-                  })}
-                </TableBody>
-              </Table>
-            </div>
-          ) : (
-            <p className="py-8 text-center text-xs text-muted-foreground italic">
-              {t.history.emptySessions}
+      {/* Sessions Ledger Table */}
+      <div className="border border-[rgba(239,239,239,0.14)] bg-[#0e0e11]">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[rgba(239,239,239,0.1)] bg-[#14151a] px-5 py-3">
+          <div>
+            <h3 className="font-sans text-base font-medium text-[#efefef]">
+              {t.history.sessionsTitle}
+            </h3>
+            <p className="font-mono text-xs text-[#98989e]">
+              {t.history.sessionsDesc}
             </p>
-          )}
-        </CardContent>
-      </Card>
+          </div>
+          <button
+            type="button"
+            onClick={onRefresh}
+            disabled={loading}
+            className="nl-filter-chip"
+          >
+            <RefreshCw
+              className={`size-3.5 ${loading ? "animate-spin" : ""}`}
+              aria-hidden="true"
+            />
+            <span>{t.common.refresh}</span>
+          </button>
+        </div>
+
+        {sessions.length === 0 ? (
+          <div className="p-8 text-center font-mono text-xs text-[#98989e]">
+            {t.history.emptySessions}
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="nl-ledger-table">
+              <thead>
+                <tr>
+                  <th>{t.history.colStart}</th>
+                  <th>{t.history.colIfaceCidr}</th>
+                  <th>{t.history.colDuration}</th>
+                  <th>{t.history.colDevices}</th>
+                  <th>{t.history.colNew}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {sessions.slice(0, 12).map((session) => {
+                  const started = new Date(session.started_at).getTime()
+                  const ended = session.completed_at
+                    ? new Date(session.completed_at).getTime()
+                    : started
+                  const durationSec = Math.max(
+                    0,
+                    Math.round((ended - started) / 1000)
+                  )
+                  return (
+                    <tr key={session.id}>
+                      <td className="tabular-nums">
+                        {new Date(session.started_at).toLocaleString()}
+                      </td>
+                      <td>
+                        <span className="nl-status-pill">
+                          {session.interface || "auto"} · {session.cidr || "-"}
+                        </span>
+                      </td>
+                      <td className="text-[#98989e] tabular-nums">
+                        {durationSec}s
+                      </td>
+                      <td className="font-medium text-[#efefef] tabular-nums">
+                        {session.devices_count}
+                      </td>
+                      <td>
+                        <span
+                          className={`nl-status-pill ${
+                            session.new_devices_count > 0
+                              ? "nl-status-pill--warn"
+                              : ""
+                          }`}
+                        >
+                          +{session.new_devices_count}
+                        </span>
+                      </td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
     </div>
   )
 }
