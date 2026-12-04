@@ -7,7 +7,9 @@ import {
 
 describe("nmcli Wi-Fi parsers", () => {
   it("splits nmcli -t lines respecting escaped colons", () => {
-    const parts = splitNmcliLine("*:My\\:Home\\:WiFi:aa\\:bb\\:cc\\:dd\\:ee\\:ff:84")
+    const parts = splitNmcliLine(
+      "*:My\\:Home\\:WiFi:aa\\:bb\\:cc\\:dd\\:ee\\:ff:84"
+    )
     expect(parts).toEqual(["*", "My:Home:WiFi", "aa:bb:cc:dd:ee:ff", "84"])
   })
 
