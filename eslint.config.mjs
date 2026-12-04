@@ -18,6 +18,7 @@ const eslintConfig = defineConfig([
     "next-env.d.ts",
     ".agents/**",
     ".taste-skill/**",
+    "public/assets/**",
     "shots/**",
   ]),
 ])

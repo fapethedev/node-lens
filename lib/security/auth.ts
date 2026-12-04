@@ -40,23 +40,26 @@ function getAuthFilePath(): string {
 
 function ensureDataDirExists(): void {
   const dir = getDataDir()
-  if (!fs.existsSync(dir)) {
-    fs.mkdirSync(dir, { recursive: true, mode: 0o700 })
+  if (!fs.existsSync(/*turbopackIgnore: true*/ dir)) {
+    fs.mkdirSync(/*turbopackIgnore: true*/ dir, {
+      recursive: true,
+      mode: 0o700,
+    })
   }
 }
 
 function readOrCreateAuthFile(): AuthFileConfig {
   const filePath = getAuthFilePath()
   const cached = configCache.get(filePath)
-  if (cached && fs.existsSync(filePath)) {
+  if (cached && fs.existsSync(/*turbopackIgnore: true*/ filePath)) {
     return cached
   }
 
   ensureDataDirExists()
 
-  if (fs.existsSync(filePath)) {
+  if (fs.existsSync(/*turbopackIgnore: true*/ filePath)) {
     try {
-      const raw = fs.readFileSync(filePath, "utf-8")
+      const raw = fs.readFileSync(/*turbopackIgnore: true*/ filePath, "utf-8")
       const parsed = JSON.parse(raw) as AuthFileConfig
       if (parsed.sessionSecret && parsed.sessionSecret.length >= 16) {
         configCache.set(filePath, parsed)
