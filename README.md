@@ -1,117 +1,83 @@
-# NodeLens 📡 — Reconnaissance Réseau & Gestion Wi-Fi Cyber
+# NodeLens
 
-**NodeLens** est une application web modulaire 100% Next.js (App Router, React 19, Tailwind CSS v4, shadcn/ui) conçue pour la surveillance, la gestion et l'audit de sécurité des réseaux sans fil et des périphériques locaux sous Linux.
+**Local Linux Wi-Fi Manager & Network Security Console** built with **Next.js 16 (App Router)**, **React 19**, **SQLite WAL**, and **NetworkManager (`nmcli`)**.
 
----
+> Read this in French: [README.fr.md](./README.fr.md)
 
-## ⚡ Fonctionnalités Clés
+## Features
 
-- **Gestionnaire Wi-Fi Intégré** :
-  - Détection en temps réel des points d'accès sans fil (SSID, BSSID, puissance du signal RSSI en %, canal, fréquence 2.4 GHz / 5 GHz / 6 GHz).
-  - Identification du chiffrement de sécurité (WPA2, WPA3, Ouvert).
-  - Connexion sécurisée aux réseaux avec saisie de clé WPA masquée / démasquée.
-  - Déconnexion et gestion des profils Wi-Fi enregistrés (oubli de réseau).
-  - Affichage en temps réel de l'état de l'interface réseau (IP hôte, passerelle par défaut, serveurs DNS).
+- **Integrated Wi-Fi Adapter Control (`nmcli`)**:
+  - Real-time access point discovery (SSID, BSSID, RSSI signal %, channel, 2.4 / 5 / 6 GHz bands, WPA2/WPA3/WEP/Open classification).
+  - Connect to detected or hidden SSIDs, pin BSSID, inspect saved connection profiles, reconnect, or forget networks.
+- **Adaptive Multi-Interface & CIDR Subnet Scanner (SSE)**:
+  - Live Server-Sent Events discovery stream combining kernel `/proc/net/arp` & `ip -j neigh`, `arp-scan`, `fping`, `nmap -sn`, mDNS (`avahi-resolve`), and concurrent ping/TCP probes across custom CIDR ranges (`/20` to `/32`).
+- **Offline IEEE OUI Identification & Port Auditing**:
+  - Resolves hardware manufacturers locally across **40,423 IEEE OUI prefixes** (`lib/network/data/oui.json`) and detects locally administered randomized MAC addresses.
+  - Native Node.js `net.Socket` TCP port scanner with `quick`, `iot`, `server`, and `custom` port profiles, HTTP/greeting banner capture, and risky cleartext service alerts (FTP, Telnet, SMB, Redis, Docker API, VNC).
+- **Watchdog & Local Tools**:
+  - Background periodic subnet monitoring (`/api/watchdog`) with unread alert feed and opt-in browser notifications.
+  - Wake-on-LAN UDP magic packets (`/api/tools/wol`), ICMP latency testing (`/api/tools/ping`), host aliasing, notes, and CSV/JSON/Markdown report downloads (`/api/export`).
+- **Cyber-Neogothic Obsidian UI & EN/FR i18n**:
+  - Two-pane workbench (`app-frame`) linking live host rows directly to the hardware/port inspector, high-contrast audit sheet, and full English/French switching.
 
-- **Scanner Réseau Adaptatif & Streaming SSE** :
-  - Flux temps réel **Server-Sent Events (SSE)** affichant l'avancement du scan (pourcentage, étape, appareils découverts au fil de l'eau).
-  - Moteur multi-sources : interrogation du cache ARP / voisins (`ip neigh`), balayage ping concurrent, résolution mDNS (`avahi-resolve`) et DNS inverse.
-  - Détection automatique et utilisation de `nmap` s'il est présent sur le système.
+## Requirements
 
-- **Inventaire Matériel & Résolution Constructeur (OUI)** :
-  - Lookup immédiat Fabricant / Constructeur via base OUI locale embarquée (Apple, Samsung, Google, Intel, Raspberry Pi, Espressif ESP32/ESP8266 IoT, TP-Link, Huawei, Xiaomi, etc.).
-  - Détection des adresses MAC privées / aléatoires (iOS / Android Privacy).
-  - Surnoms personnalisés et notes de sécurité éditables par l'utilisateur.
+- **OS:** Linux (Fedora, Ubuntu/Debian, Arch, etc.) with `NetworkManager` (`nmcli`), `iproute2` (`ip`), and `iputils-ping` (`ping`)
+- **Runtime:** Node.js >= 22, pnpm >= 12
+- **Optional Scanners:** `arp-scan`, `fping`, `nmap`, `avahi-utils`
 
-- **Audit Cyber & Détection de Risques** :
-  - Alerte proactive sur les nouveaux équipements non approuvés connectés au réseau.
-  - Scanner de ports TCP multi-threads natif (Node.js `net.Socket`) pour l'audit à la demande.
-  - Identification des services à risque : Telnet (23), FTP non chiffré (21), SMB (445), caméras RTSP (554), interfaces d'administration web.
+Check your system tools directly inside the app via **System Diagnostics** or `GET /api/system/diagnostics`.
 
-- **Persistance SQLite Locale (WAL Mode)** :
-  - Historique des sessions de scan, horodatages de premier contact (`first_seen`) et dernière activité (`last_seen`).
-  - Mémorisation de la table des ports ouverts par périphérique.
-
-- **Sécurité Web Stricte** :
-  - Zéro injection shell : exécution exclusive via `child_process.execFile` avec tableaux d'arguments stricts.
-  - Validation systématique de toutes les entrées utilisateur par schémas **Zod** (IP, CIDR, MAC, SSID).
-  - Session d'administration chiffrée (cookie `HttpOnly`, `SameSite=Strict`, signature HMAC SHA-256) pour autoriser les actions sensibles (connexion Wi-Fi, modification des paramètres).
-  - Limitation de débit (Rate Limiting) sur les scans et les tentatives d'authentification.
-
----
-
-## 🛠️ Stack Technique
-
-- **Framework** : Next.js 16 (App Router) & React 19
-- **Style & UI** : Tailwind CSS v4, shadcn/ui, Lucide Icons, Next Themes (Dark/Light/Cyber)
-- **Base de données** : SQLite local (`better-sqlite3` avec mode WAL)
-- **Intégration OS** : Linux NetworkManager (`nmcli`), `iproute2` (`ip`), `ping`, `avahi-resolve`
-- **Validation & Sécurité** : Zod, Node.js Crypto natif, Node.js Net Sockets
-
----
-
-## 🚀 Démarrage Rapide
-
-### Prérequis
-- Système d'exploitation Linux avec `NetworkManager` activé (`nmcli`).
-- Node.js v20+ ou v24+ et `pnpm`.
-
-### Installation & Lancement
+## Quick Start
 
 ```bash
-# 1. Installation des dépendances
 pnpm install
-
-# 2. Lancement en mode développement
+cp .env.example .env.local
 pnpm dev
+```
 
-# 3. Compilation & Lancement en production
+Visit `http://localhost:3000`. On first launch (when `ADMIN_PASSWORD` is unset), the onboarding modal prompts you to configure an administrator password (minimum 8 characters), persisted with `scrypt` hashing in `data/auth.json`.
+
+### Optional Rootless Scanning Capabilities
+
+To allow `arp-scan`, `fping`, or `nmap` to run without running Node.js as `root`:
+
+```bash
+sudo bash deploy/install-permissions.sh
+```
+
+## Security Model
+
+- `child_process.execFile` only (never shell string interpolation) paired with strict Zod input validation (`lib/security/validator.ts`).
+- HMAC-SHA256 `HttpOnly` + `SameSite=Strict` admin session cookies, automatic per-install CSPRNG secret (`0600`), and constant-time comparisons.
+- Same-origin CSRF enforcement across `/api/*` via Next.js 16 `proxy.ts` (`Origin` & `Sec-Fetch-Site` checks).
+- Loopback-restricted `LOCAL_NO_AUTH=true` convenience mode (automatically bypassed on non-loopback `Host` or proxy headers).
+- Strict HTTP security headers configured in `next.config.ts`.
+
+See [SECURITY.md](./SECURITY.md) for full details.
+
+## Production & Deployment
+
+```bash
 pnpm build
 pnpm start
 ```
 
-L'application est accessible sur `http://localhost:3000`.
+- **Docker Compose (Host Networking):** `docker compose -f deploy/docker-compose.yml up -d --build`
+- **Systemd Unit:** configure `/etc/nodelens.env` and install `deploy/nodelens.service`.
 
-### Variables d'Environnement (Optionnelles)
+## Scripts
 
-Créez un fichier `.env.local` si vous souhaitez personnaliser les accès :
+| Command | Description |
+| :--- | :--- |
+| `pnpm dev` | Start Next.js 16 development server |
+| `pnpm build` | Compile optimized production bundle |
+| `pnpm start` | Start production server |
+| `pnpm typecheck` | Run strict TypeScript checking (`tsc --noEmit`) |
+| `pnpm lint` | Run ESLint across app, components, lib, and tests |
+| `pnpm test` | Run Vitest unit and integration test suite |
+| `pnpm format` | Format source files with Prettier |
 
-```env
-# Mot de passe de la session d'administration (défaut: admin123)
-ADMIN_PASSWORD=mon_mot_de_passe_super_securise
+## License
 
-# Clé secrète pour la signature HMAC des cookies de session
-SESSION_SECRET=cle_secrete_aleatoire_tres_longue_cyber_2026
-```
-
----
-
-## 📁 Architecture des Modules
-
-```
-NodeLens/
-├── app/
-│   ├── api/
-│   │   ├── auth/           # Authentification & session admin
-│   │   ├── wifi/           # Endpoints Wi-Fi (status, scan, connect, disconnect, saved)
-│   │   ├── devices/        # Endpoints appareils & scan de ports
-│   │   └── scan/live/      # Stream SSE temps réel du scan réseau
-│   ├── globals.css         # Thème Tailwind v4 (Cyber Olive)
-│   ├── layout.tsx          # Providers (Theme, Tooltips)
-│   └── page.tsx            # Dashboard Cyber unifié
-├── components/
-│   ├── auth-modal.tsx      # Modal de déverrouillage admin
-│   ├── theme-toggle.tsx    # Basculeur clair / sombre (raccourci 'd')
-│   ├── dashboard/
-│   │   ├── network-header.tsx      # Barre d'état & déclencheur scan
-│   │   ├── wifi-manager.tsx        # Gestionnaire complet Wi-Fi
-│   │   ├── device-inventory.tsx    # Grille & tableau des appareils
-│   │   ├── device-detail-modal.tsx # Inspection & port scanner
-│   │   └── security-audit.tsx      # Métriques cyber & alertes
-│   └── ui/                         # Composants atomiques shadcn/ui
-├── lib/
-│   ├── db/                 # Base SQLite & gestion des appareils
-│   ├── network/            # Modules réseau (wifi, scanner, port-scanner, oui, dns)
-│   └── security/           # Validateurs Zod, HMAC auth, rate limiting
-└── data/                   # Fichier SQLite local (ignoré par Git)
-```
+Released under the [MIT License](./LICENSE).
