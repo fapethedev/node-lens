@@ -1,0 +1,25 @@
+[Unit]
+Description=NodeLens Local Wi-Fi & Network Security Console
+After=network-online.target NetworkManager.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/nodelens
+EnvironmentFile=-/etc/nodelens/nodelens.env
+Environment=NODE_ENV=production
+Environment=PORT=3000
+Environment=HOSTNAME=127.0.0.1
+Environment=NODELENS_DATA_DIR=/var/lib/nodelens
+ExecStart=/usr/bin/pnpm start
+Restart=on-failure
+RestartSec=5
+
+# Basic process hardening
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ReadWritePaths=/var/lib/nodelens
+
+[Install]
+WantedBy=multi-user.target
