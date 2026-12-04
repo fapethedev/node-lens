@@ -36,7 +36,7 @@ export function extractHttpBanner(raw: string): string | null {
   const statusLine = raw.split(/\r?\n/)[0]?.trim()
   if (serverMatch?.[1]) {
     return sanitizeBanner(
-      `${statusLine ? `${statusLine} • ` : ""}${serverMatch[1]}`
+      `${statusLine ? `${statusLine} | ` : ""}${serverMatch[1]}`
     )
   }
   return statusLine ? sanitizeBanner(statusLine) : null
