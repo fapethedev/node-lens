@@ -20,7 +20,6 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
-import { Badge } from "@/components/ui/badge"
 import { useI18n } from "@/lib/i18n/context"
 
 interface AuthModalProps {
@@ -137,44 +136,42 @@ export function AuthModal({
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button
-          variant="outline"
-          size="sm"
-          className="gap-2 border-primary/30 text-xs hover:border-primary"
+        <button
+          type="button"
+          className="nl-nav-tool-btn"
+          title={
+            isAuthenticated
+              ? localNoAuthActive
+                ? t.auth.localNoAuth
+                : t.auth.adminActive
+              : needsSetup
+                ? t.auth.setupLabel
+                : t.auth.lockedLabel
+          }
         >
           {isAuthenticated ? (
             <>
-              <Unlock className="size-3.5 text-emerald-500" />
-              <span className="hidden sm:inline">
-                {localNoAuthActive ? t.auth.localNoAuth : t.auth.adminActive}
-              </span>
-              <Badge variant="default" className="px-1.5 py-0 text-[10px]">
-                {localNoAuthActive
-                  ? t.auth.loopbackBadge
-                  : t.auth.protectedBadge}
-              </Badge>
+              <Unlock
+                className="size-3.5 text-emerald-400"
+                aria-hidden="true"
+              />
+              <span>{localNoAuthActive ? "Loopback" : t.nav.adminLink}</span>
             </>
           ) : needsSetup ? (
             <>
-              <ShieldAlert className="size-3.5 text-rose-500" />
-              <span className="hidden sm:inline">{t.auth.setupLabel}</span>
-              <Badge variant="destructive" className="px-1.5 py-0 text-[10px]">
-                {t.auth.firstRunBadge}
-              </Badge>
+              <ShieldAlert
+                className="size-3.5 text-[#b11226]"
+                aria-hidden="true"
+              />
+              <span>{t.auth.setupLabel}</span>
             </>
           ) : (
             <>
-              <Lock className="size-3.5 text-amber-500" />
-              <span className="hidden sm:inline">{t.auth.lockedLabel}</span>
-              <Badge
-                variant="outline"
-                className="border-amber-500/50 px-1.5 py-0 text-[10px] text-amber-500"
-              >
-                {t.auth.readOnlyBadge}
-              </Badge>
+              <Lock className="size-3.5 text-amber-400" aria-hidden="true" />
+              <span>{t.nav.signIn}</span>
             </>
           )}
-        </Button>
+        </button>
       </DialogTrigger>
       <DialogContent className="border-primary/20 bg-card sm:max-w-md">
         <DialogHeader>

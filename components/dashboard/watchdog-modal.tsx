@@ -31,6 +31,8 @@ interface WatchdogModalProps {
   isAuthenticated: boolean
   onRefresh: () => void
   onDevicesNeedRefresh: () => void
+  triggerLabel?: string
+  triggerClassName?: string
 }
 
 export function WatchdogModal({
@@ -38,6 +40,8 @@ export function WatchdogModal({
   isAuthenticated,
   onRefresh,
   onDevicesNeedRefresh,
+  triggerLabel,
+  triggerClassName,
 }: WatchdogModalProps) {
   const { t } = useI18n()
   const [open, setOpen] = React.useState(false)
@@ -104,23 +108,24 @@ export function WatchdogModal({
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button
-          variant="outline"
-          size="icon-sm"
-          title="Watchdog & Alertes réseau"
-          className="relative border-primary/20 text-foreground hover:border-primary/50"
+        <button
+          type="button"
+          title={t.watchdog.title}
+          aria-label={triggerLabel || t.watchdog.title}
+          className={triggerClassName || "nl-nav-tool-btn relative"}
         >
           {status?.enabled ? (
-            <BellRing className="size-4 text-primary" />
+            <BellRing className="size-3.5 text-[#b11226]" aria-hidden="true" />
           ) : (
-            <Bell className="size-4 text-muted-foreground" />
+            <Bell className="size-3.5" aria-hidden="true" />
           )}
+          {triggerLabel && <span>{triggerLabel}</span>}
           {unread > 0 && (
-            <span className="text-destructive-foreground absolute -top-1 -right-1 flex size-4 items-center justify-center rounded-full bg-destructive text-[9px] font-bold">
+            <span className="inline-flex min-w-4 items-center justify-center bg-[#b11226] px-1 font-mono text-[10px] font-medium text-white">
               {unread > 9 ? "9+" : unread}
             </span>
           )}
-        </Button>
+        </button>
       </DialogTrigger>
       <DialogContent className="max-h-[85vh] overflow-y-auto border-primary/20 bg-card sm:max-w-lg">
         <DialogHeader>

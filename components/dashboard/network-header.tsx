@@ -1,25 +1,14 @@
 "use client"
 
 import * as React from "react"
-import {
-  Wifi,
-  WifiOff,
-  Radio,
-  Server,
-  Activity,
-  RefreshCw,
-  Globe,
-} from "lucide-react"
-import { Button } from "@/components/ui/button"
-import { Badge } from "@/components/ui/badge"
-import { Progress } from "@/components/ui/progress"
-import { ThemeToggle } from "@/components/theme-toggle"
+import { RefreshCw } from "lucide-react"
+import { CyberMark } from "@/components/cyber-mark"
 import { LanguageToggle } from "@/components/language-toggle"
 import { AuthModal } from "@/components/auth-modal"
 import { SystemDiagnosticsModal } from "@/components/dashboard/system-diagnostics"
 import { WatchdogModal } from "@/components/dashboard/watchdog-modal"
 import { useI18n } from "@/lib/i18n/context"
-import { ActiveWifiStatus } from "@/lib/network/wifi"
+import type { ActiveWifiStatus } from "@/lib/network/wifi"
 import type { WatchdogStatus } from "@/lib/network/watchdog"
 
 interface NetworkHeaderProps {
@@ -28,6 +17,7 @@ interface NetworkHeaderProps {
   isScanning: boolean
   scanProgress: number
   scanMessage: string
+  deviceCount?: number
   isAuthenticated: boolean
   needsSetup?: boolean
   localNoAuthActive?: boolean
@@ -49,6 +39,7 @@ export function NetworkHeader({
   isScanning,
   scanProgress,
   scanMessage,
+  deviceCount = 0,
   isAuthenticated,
   needsSetup,
   localNoAuthActive,
@@ -56,180 +47,192 @@ export function NetworkHeader({
   onAuthModalOpenChange,
   onAuthChange,
   onTriggerScan,
-  onRefreshWifiStatus,
   onRefreshWatchdog,
   onRefreshDevices,
 }: NetworkHeaderProps) {
   const { t } = useI18n()
 
   return (
-    <header className="sticky top-0 z-30 border-b border-border/80 bg-card/60 px-4 py-3 backdrop-blur-md sm:px-6">
-      <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-        {/* Brand / Logo */}
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="relative flex size-9 items-center justify-center rounded-none border border-primary/30 bg-primary/10 text-primary">
-              <Radio className="size-5 animate-pulse" />
-              <span className="absolute -top-1 -right-1 flex size-2">
-                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-primary opacity-75"></span>
-                <span className="relative inline-flex size-2 rounded-full bg-primary"></span>
-              </span>
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h1 className="font-heading text-base font-bold tracking-wider text-foreground uppercase sm:text-lg">
-                  Node<span className="text-primary">Lens</span>
-                </h1>
-                <Badge
-                  variant="outline"
-                  className="border-primary/30 font-mono text-[10px] tracking-widest text-primary uppercase"
-                >
-                  CYBER-RECON
-                </Badge>
-              </div>
-              <p className="hidden text-[11px] text-muted-foreground sm:block">
-                {t.header.subtitle}
-              </p>
-            </div>
-          </div>
+    <header className="nav">
+      <div className="wrap nav__bar">
+        <a className="skip-link" href="#console">
+          {t.nav.skip}
+        </a>
 
-          {/* Mobile Right Controls */}
-          <div className="flex items-center gap-2 md:hidden">
-            <LanguageToggle />
-            <WatchdogModal
-              status={watchdogStatus}
-              isAuthenticated={isAuthenticated}
-              onRefresh={() => onRefreshWatchdog?.()}
-              onDevicesNeedRefresh={() => onRefreshDevices?.()}
-            />
-            <SystemDiagnosticsModal />
-            <AuthModal
-              isAuthenticated={isAuthenticated}
-              needsSetup={needsSetup}
-              localNoAuthActive={localNoAuthActive}
-              onAuthChange={onAuthChange}
-            />
-            <ThemeToggle />
-          </div>
-        </div>
+        <a className="nav__logo" href="#top">
+          <CyberMark size={20} />
+          <span>NodeLens</span>
+        </a>
 
-        {/* Network Active Badge Summary */}
-        <div className="flex flex-wrap items-center gap-2 text-xs">
-          <div className="flex items-center gap-2 rounded-none border border-border bg-muted/60 px-3 py-1.5">
-            {wifiStatus?.connected ? (
-              <Wifi className="size-3.5 text-primary" />
-            ) : (
-              <WifiOff className="size-3.5 text-destructive" />
-            )}
-            <span className="font-semibold text-foreground">
-              {wifiStatus?.connected ? wifiStatus.ssid : t.header.notConnected}
-            </span>
-            {wifiStatus?.signal !== null &&
-              wifiStatus?.signal !== undefined && (
-                <Badge
-                  variant="secondary"
-                  className="px-1 py-0 font-mono text-[10px]"
-                >
-                  {wifiStatus.signal}%
-                </Badge>
-              )}
-          </div>
-
-          {wifiStatus?.ip && (
-            <div className="hidden items-center gap-1.5 border border-border bg-muted/40 px-2.5 py-1.5 text-muted-foreground lg:flex">
-              <Server className="size-3 text-primary" />
-              <span>{t.header.hostIp}</span>
-              <span className="font-mono font-medium text-foreground">
-                {wifiStatus.ip}
-              </span>
-            </div>
-          )}
-
-          {wifiStatus?.gateway && (
-            <div className="hidden items-center gap-1.5 border border-border bg-muted/40 px-2.5 py-1.5 text-muted-foreground xl:flex">
-              <Globe className="size-3 text-primary" />
-              <span>{t.header.gateway}</span>
-              <span className="font-mono font-medium text-foreground">
-                {wifiStatus.gateway}
-              </span>
-            </div>
-          )}
-
-          {wifiStatus?.interface && (
-            <Badge
-              variant="outline"
-              className="hidden font-mono text-[10px] text-muted-foreground sm:inline-flex"
+        <nav className="nav__links" aria-label="Main">
+          <div className="nav__item">
+            <a className="nav__link" href="#console">
+              {t.nav.console}{" "}
+              <svg className="chev" viewBox="0 0 12 12" aria-hidden="true">
+                <path
+                  d="M3 4.5l3 3 3-3"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.5"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
+            </a>
+            <button
+              className="nav__expand"
+              type="button"
+              aria-label={`Show ${t.nav.console} links`}
+              aria-expanded="false"
             >
-              dev: {wifiStatus.interface}
-            </Badge>
-          )}
+              <svg viewBox="0 0 16 16" aria-hidden="true">
+                <path
+                  d="M4 6l4 4 4-4"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.6"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
+            </button>
+            <div className="nav__menu">
+              <div className="wrap grid">
+                <div className="menu-col span-3">
+                  <p className="t-label">{t.nav.groupCore}</p>
+                  <a href="#console">
+                    {t.tabs.devices}
+                    <span>{t.nav.descInventory}</span>
+                  </a>
+                  <a href="#wifi">
+                    {t.tabs.wifi}
+                    <span>{t.nav.descWifi}</span>
+                  </a>
+                  <a href="#audit">
+                    {t.tabs.security}
+                    <span>{t.nav.descAudit}</span>
+                  </a>
+                </div>
 
-          <Button
-            variant="ghost"
-            size="icon-xs"
-            onClick={onRefreshWifiStatus}
-            title={t.header.refreshStatus}
-            className="text-muted-foreground hover:text-foreground"
-          >
-            <RefreshCw className="size-3" />
-          </Button>
-        </div>
+                <div className="menu-col span-3">
+                  <p className="t-label">{t.nav.groupTools}</p>
+                  <a href="#telemetry">
+                    {t.nav.telemetry}
+                    <span>{t.nav.descWatchdog}</span>
+                  </a>
+                  <a href="#history">
+                    {t.tabs.history}
+                    <span>{t.nav.descHistory}</span>
+                  </a>
+                </div>
 
-        {/* Action Controls & Admin Lock */}
-        <div className="flex items-center gap-2.5">
-          <Button
+                <a className="menu-card span-3 start-10" href="#console">
+                  <div className="panel nl-menu-card-panel">
+                    <div className="flex h-full flex-col justify-between p-4 font-mono text-xs text-[#efefef]">
+                      <div className="flex items-center justify-between text-[#98989e]">
+                        <span>{wifiStatus?.interface || "eth0 / wlan0"}</span>
+                        <span className="text-[#b11226]">
+                          {wifiStatus?.connected
+                            ? `${wifiStatus.signal}%`
+                            : t.header.notConnected}
+                        </span>
+                      </div>
+                      <div className="space-y-1">
+                        <div className="truncate text-sm font-medium text-[#efefef]">
+                          {wifiStatus?.ssid || t.hero.pillDisconnected}
+                        </div>
+                        <div className="text-[#98989e] tabular-nums">
+                          {wifiStatus?.ip || "127.0.0.1"} · {deviceCount}{" "}
+                          {t.history.colDevices.toLowerCase()}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                  <span className="t-card">{t.nav.megaCardTitle}</span>
+                  <span className="t-small muted">{t.nav.megaCardSub}</span>
+                </a>
+              </div>
+            </div>
+          </div>
+
+          <div className="nav__item">
+            <a className="nav__link" href="#wifi">
+              {t.nav.wifi}
+            </a>
+          </div>
+
+          <div className="nav__item">
+            <a className="nav__link" href="#audit">
+              {t.nav.audit}
+            </a>
+          </div>
+
+          <div className="nav__item">
+            <a className="nav__link" href="#history">
+              {t.nav.history}
+            </a>
+          </div>
+        </nav>
+
+        <div className="nav__actions">
+          <LanguageToggle />
+          <WatchdogModal
+            status={watchdogStatus}
+            isAuthenticated={isAuthenticated}
+            onRefresh={() => onRefreshWatchdog?.()}
+            onDevicesNeedRefresh={() => onRefreshDevices?.()}
+          />
+          <SystemDiagnosticsModal />
+          <AuthModal
+            isAuthenticated={isAuthenticated}
+            needsSetup={needsSetup}
+            localNoAuthActive={localNoAuthActive}
+            open={authModalOpen}
+            onOpenChange={onAuthModalOpenChange}
+            onAuthChange={onAuthChange}
+          />
+          <button
+            type="button"
             onClick={onTriggerScan}
             disabled={isScanning}
-            className="relative gap-2 overflow-hidden text-xs font-semibold tracking-wider uppercase"
+            className="btn btn--primary"
+            title={scanMessage || t.header.scanNetwork}
           >
-            {isScanning ? (
-              <>
-                <RefreshCw className="size-3.5 animate-spin text-primary-foreground" />
-                <span>{t.header.scanning}</span>
-              </>
-            ) : (
-              <>
-                <Activity className="size-3.5" />
-                <span>{t.header.scanNetwork}</span>
-              </>
-            )}
-          </Button>
-
-          <div className="hidden items-center gap-2 md:flex">
-            <LanguageToggle />
-            <WatchdogModal
-              status={watchdogStatus}
-              isAuthenticated={isAuthenticated}
-              onRefresh={() => onRefreshWatchdog?.()}
-              onDevicesNeedRefresh={() => onRefreshDevices?.()}
+            <RefreshCw
+              className={`size-3.5 ${isScanning ? "animate-spin" : ""}`}
+              aria-hidden="true"
             />
-            <SystemDiagnosticsModal />
-            <AuthModal
-              isAuthenticated={isAuthenticated}
-              needsSetup={needsSetup}
-              localNoAuthActive={localNoAuthActive}
-              open={authModalOpen}
-              onOpenChange={onAuthModalOpenChange}
-              onAuthChange={onAuthChange}
-            />
-            <ThemeToggle />
-          </div>
+            <span>{isScanning ? t.header.scanning : t.header.scanNetwork}</span>
+          </button>
         </div>
+
+        <button
+          className="nav__toggle"
+          type="button"
+          aria-expanded="false"
+          aria-label="Menu"
+        >
+          <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
+            <path
+              d="M2 5h14M2 13h14"
+              stroke="currentColor"
+              strokeWidth="1.6"
+              strokeLinecap="round"
+            />
+          </svg>
+        </button>
       </div>
 
-      {/* Progress banner when scanning */}
       {isScanning && (
-        <div className="mt-3 animate-in space-y-1.5 border-t border-border/40 pt-2 duration-300 fade-in">
-          <div className="flex items-center justify-between font-mono text-[11px]">
-            <span className="flex max-w-[80%] items-center gap-1.5 truncate text-primary">
-              <span className="inline-block size-1.5 animate-ping rounded-full bg-primary" />
-              {scanMessage || t.header.scanningFallback}
-            </span>
-            <span className="font-semibold text-foreground">
-              {scanProgress}%
-            </span>
-          </div>
-          <Progress value={scanProgress} className="h-1 bg-muted" />
+        <div
+          className="nl-nav-progress"
+          role="progressbar"
+          aria-valuenow={scanProgress}
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-label={scanMessage || t.header.scanningFallback}
+        >
+          <i style={{ width: `${Math.max(4, scanProgress)}%` }} />
         </div>
       )}
     </header>

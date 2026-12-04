@@ -2,35 +2,19 @@
 
 import * as React from "react"
 import {
-  HardDrive,
   Search,
   ShieldAlert,
-  ShieldCheck,
-  Activity,
   Copy,
   Check,
-  ChevronRight,
-  Tag,
+  Maximize2,
   AlertTriangle,
-  LayoutGrid,
-  List,
   Network,
 } from "lucide-react"
-import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
-import { Badge } from "@/components/ui/badge"
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table"
-import { DeviceRecord } from "@/lib/db"
+import type { DeviceRecord } from "@/lib/db"
 import type { NetworkInterfaceInfo } from "@/lib/network/interfaces"
-import { RISKY_PORT_NUMBERS } from "@/lib/network/port-scanner"
+import { RISKY_PORT_NUMBERS } from "@/lib/network/port-constants"
 import { DeviceCategoryIcon } from "@/components/dashboard/device-category-icon"
+import { HostInspectorPane } from "@/components/dashboard/host-inspector-pane"
 import { useI18n } from "@/lib/i18n/context"
 
 interface DeviceInventoryProps {
@@ -38,9 +22,14 @@ interface DeviceInventoryProps {
   interfaces?: NetworkInterfaceInfo[]
   selectedInterface?: string
   customCidr?: string
+  activeDevice?: DeviceRecord | null
+  isAuthenticated?: boolean
   onSelectInterface?: (iface: string) => void
   onCustomCidrChange?: (cidr: string) => void
   onSelectDevice: (device: DeviceRecord) => void
+  onOpenModal?: (device: DeviceRecord) => void
+  onDeviceUpdated: (updated: DeviceRecord) => void
+  onDeviceDeleted?: (mac: string) => void
   onTriggerScan: () => void
   isScanning: boolean
 }
@@ -50,9 +39,14 @@ export function DeviceInventory({
   interfaces = [],
   selectedInterface = "",
   customCidr = "",
+  activeDevice = null,
+  isAuthenticated = false,
   onSelectInterface,
   onCustomCidrChange,
   onSelectDevice,
+  onOpenModal,
+  onDeviceUpdated,
+  onDeviceDeleted,
   onTriggerScan,
   isScanning,
 }: DeviceInventoryProps) {
@@ -61,7 +55,6 @@ export function DeviceInventory({
   const [filterMode, setFilterMode] = React.useState<
     "all" | "online" | "untrusted" | "with_ports"
   >("all")
-  const [viewMode, setViewMode] = React.useState<"table" | "cards">("table")
   const [copiedMac, setCopiedMac] = React.useState<string | null>(null)
 
   const copyToClipboard = async (text: string, e: React.MouseEvent) => {
@@ -81,461 +74,296 @@ export function DeviceInventory({
         document.body.removeChild(textarea)
       }
       setCopiedMac(text)
-      setTimeout(() => setCopiedMac(null), 2000)
+      setTimeout(() => setCopiedMac(null), 1800)
     } catch {
-      // Clipboard blocked by browser policy
+      // Clipboard blocked
     }
   }
 
   const filteredDevices = devices.filter((d) => {
-    const searchLower = search.toLowerCase()
+    const q = search.toLowerCase()
     const matchesSearch =
-      d.ip.toLowerCase().includes(searchLower) ||
-      d.mac.toLowerCase().includes(searchLower) ||
-      (d.hostname && d.hostname.toLowerCase().includes(searchLower)) ||
-      (d.custom_name && d.custom_name.toLowerCase().includes(searchLower)) ||
-      (d.vendor && d.vendor.toLowerCase().includes(searchLower))
+      d.ip.toLowerCase().includes(q) ||
+      d.mac.toLowerCase().includes(q) ||
+      (d.hostname && d.hostname.toLowerCase().includes(q)) ||
+      (d.custom_name && d.custom_name.toLowerCase().includes(q)) ||
+      (d.vendor && d.vendor.toLowerCase().includes(q))
 
     if (!matchesSearch) return false
-
     if (filterMode === "online") return d.status === "online"
     if (filterMode === "untrusted") return d.is_known === 0
-    if (filterMode === "with_ports") return (d.open_ports?.length || 0) > 0
-
+    if (filterMode === "with_ports") {
+      return Boolean(d.open_ports && d.open_ports.length > 0)
+    }
     return true
   })
 
-  const countUntrusted = devices.filter((d) => d.is_known === 0).length
-  const countOnline = devices.filter((d) => d.status === "online").length
-  const countWithPorts = devices.filter(
-    (d) => (d.open_ports?.length || 0) > 0
+  const onlineCount = devices.filter((d) => d.status === "online").length
+  const untrustedCount = devices.filter((d) => d.is_known === 0).length
+  const portsCount = devices.filter(
+    (d) => d.open_ports && d.open_ports.length > 0
   ).length
+
+  const inspectedDevice =
+    activeDevice || filteredDevices[0] || devices[0] || null
 
   return (
     <div className="space-y-4">
-      {/* Target Interface & CIDR Selector */}
-      {interfaces.length > 0 && (
-        <div className="flex flex-wrap items-center gap-2 border border-border/60 bg-muted/20 p-2.5 text-xs">
-          <div className="flex items-center gap-1.5 text-muted-foreground">
-            <Network className="size-3.5 text-primary" />
-            <span className="tracking-wider uppercase">
-              {t.inventory.scanTarget}
-            </span>
-          </div>
+      {/* Control Toolbar aligned cleanly to .wrap */}
+      <div className="nl-toolbar">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="flex items-center gap-1.5 font-mono text-xs text-[#98989e]">
+            <Network className="size-3.5 text-[#b11226]" aria-hidden="true" />
+            <span>{t.inventory.scanTarget}</span>
+          </span>
           <select
             value={selectedInterface}
             onChange={(e) => onSelectInterface?.(e.target.value)}
-            className="h-8 border border-input bg-background px-2 font-mono text-xs focus-visible:ring-1 focus-visible:ring-primary focus-visible:outline-none"
+            aria-label={t.inventory.autoInterface}
+            className="nl-select"
           >
             <option value="">{t.inventory.autoInterface}</option>
             {interfaces.map((iface) => (
               <option key={iface.name} value={iface.name}>
-                {iface.name} ({iface.type}
-                {iface.cidr ? ` • ${iface.cidr}` : ""})
+                {iface.name} ({iface.ip || "-"}
+                {iface.cidr ? ` · ${iface.cidr}` : ""})
               </option>
             ))}
           </select>
-          <Input
+          <input
             type="text"
             placeholder={t.inventory.cidrPlaceholder}
             value={customCidr}
             onChange={(e) => onCustomCidrChange?.(e.target.value)}
-            className="h-8 max-w-[230px] border-input font-mono text-xs"
+            className="nl-input w-56"
           />
         </div>
-      )}
 
-      {/* Search & Filter Toolbar */}
-      <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="relative max-w-sm min-w-[240px]">
-            <Search className="absolute top-2.5 left-2.5 size-3.5 text-muted-foreground" />
-            <Input
-              type="text"
-              placeholder={t.inventory.searchPlaceholder}
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="h-9 border-primary/20 pl-8 font-mono text-xs"
-            />
-          </div>
-
-          {/* Quick Filter Pills */}
-          <div className="flex flex-wrap items-center gap-1.5">
-            <Button
-              variant={filterMode === "all" ? "default" : "outline"}
-              size="xs"
-              onClick={() => setFilterMode("all")}
-              className="text-xs"
-            >
-              {t.inventory.filterAll} ({devices.length})
-            </Button>
-            <Button
-              variant={filterMode === "online" ? "default" : "outline"}
-              size="xs"
-              onClick={() => setFilterMode("online")}
-              className="text-xs"
-            >
-              {t.inventory.filterOnline} ({countOnline})
-            </Button>
-            <Button
-              variant={filterMode === "untrusted" ? "default" : "outline"}
-              size="xs"
-              onClick={() => setFilterMode("untrusted")}
-              className={`text-xs ${
-                countUntrusted > 0 && filterMode !== "untrusted"
-                  ? "border-amber-500/50 text-amber-500"
-                  : ""
-              }`}
-            >
-              {t.inventory.filterUntrusted} ({countUntrusted})
-            </Button>
-            <Button
-              variant={filterMode === "with_ports" ? "default" : "outline"}
-              size="xs"
-              onClick={() => setFilterMode("with_ports")}
-              className="text-xs"
-            >
-              {t.inventory.filterWithPorts} ({countWithPorts})
-            </Button>
-          </div>
+        <div className="relative min-w-[200px] flex-1">
+          <Search
+            className="pointer-events-none absolute top-1/2 left-3 size-3.5 -translate-y-1/2 text-[#98989e]"
+            aria-hidden="true"
+          />
+          <input
+            type="text"
+            placeholder={t.inventory.searchPlaceholder}
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="nl-input w-full pl-8"
+          />
         </div>
 
-        {/* View mode toggle */}
-        <div className="flex items-center gap-1 self-end sm:self-auto">
-          <Button
-            variant={viewMode === "table" ? "secondary" : "ghost"}
-            size="icon-xs"
-            onClick={() => setViewMode("table")}
-            title={t.inventory.tableView}
+        <div className="flex flex-wrap items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => setFilterMode("all")}
+            className={`nl-filter-chip ${filterMode === "all" ? "is-active" : ""}`}
           >
-            <List className="size-3.5" />
-          </Button>
-          <Button
-            variant={viewMode === "cards" ? "secondary" : "ghost"}
-            size="icon-xs"
-            onClick={() => setViewMode("cards")}
-            title={t.inventory.cardsView}
+            {t.inventory.filterAll} ({devices.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setFilterMode("online")}
+            className={`nl-filter-chip ${filterMode === "online" ? "is-active" : ""}`}
           >
-            <LayoutGrid className="size-3.5" />
-          </Button>
+            {t.inventory.filterOnline} ({onlineCount})
+          </button>
+          <button
+            type="button"
+            onClick={() => setFilterMode("untrusted")}
+            className={`nl-filter-chip ${
+              filterMode === "untrusted" ? "is-active" : ""
+            }`}
+          >
+            {t.inventory.filterUntrusted} ({untrustedCount})
+          </button>
+          <button
+            type="button"
+            onClick={() => setFilterMode("with_ports")}
+            className={`nl-filter-chip ${
+              filterMode === "with_ports" ? "is-active" : ""
+            }`}
+          >
+            {t.inventory.filterWithPorts} ({portsCount})
+          </button>
         </div>
       </div>
 
-      {/* Untrusted devices warning banner */}
-      {countUntrusted > 0 && filterMode !== "untrusted" && (
-        <div className="flex items-center justify-between gap-3 border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-600 dark:text-amber-400">
-          <div className="flex items-center gap-2">
-            <AlertTriangle className="size-4 shrink-0" />
+      {untrustedCount > 0 && filterMode !== "untrusted" && (
+        <div className="flex flex-wrap items-center justify-between gap-2 border border-[#b11226]/50 bg-[#b11226]/10 px-4 py-2.5 font-mono text-xs text-[#efefef]">
+          <span className="flex items-center gap-2">
+            <ShieldAlert
+              className="size-4 shrink-0 text-[#b11226]"
+              aria-hidden="true"
+            />
             <span>
-              <strong>{t.inventory.untrustedBannerTitle}</strong>{" "}
-              {countUntrusted} {t.inventory.untrustedBanner}
+              {untrustedCount} {t.inventory.untrustedBanner}
             </span>
-          </div>
-          <Button
-            size="xs"
-            variant="outline"
+          </span>
+          <button
+            type="button"
             onClick={() => setFilterMode("untrusted")}
-            className="shrink-0 border-amber-500/40 text-[11px] text-amber-500 hover:bg-amber-500/10"
+            className="nl-filter-chip"
           >
             {t.inventory.filterUntrustedBtn}
-          </Button>
+          </button>
         </div>
       )}
 
-      {/* Table View */}
-      {viewMode === "table" && (
-        <div className="overflow-x-auto border border-border/70 bg-card">
-          <Table>
-            <TableHeader className="bg-muted/40">
-              <TableRow className="border-border/60 hover:bg-transparent">
-                <TableHead className="w-8 font-mono text-[11px] uppercase">
-                  {t.inventory.colState}
-                </TableHead>
-                <TableHead className="font-mono text-[11px] uppercase">
-                  {t.inventory.colDevice}
-                </TableHead>
-                <TableHead className="font-mono text-[11px] uppercase">
-                  {t.inventory.colIp}
-                </TableHead>
-                <TableHead className="font-mono text-[11px] uppercase">
-                  {t.inventory.colMacVendor}
-                </TableHead>
-                <TableHead className="font-mono text-[11px] uppercase">
-                  {t.inventory.colTrust}
-                </TableHead>
-                <TableHead className="font-mono text-[11px] uppercase">
-                  {t.inventory.colPorts}
-                </TableHead>
-                <TableHead className="text-right font-mono text-[11px] uppercase">
-                  {t.inventory.colAction}
-                </TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {filteredDevices.map((device) => {
-                const isOnline = device.status === "online"
-                const riskyPorts = device.open_ports?.filter((p) =>
-                  RISKY_PORT_NUMBERS.has(p.port)
-                )
+      {/* Split App-Frame: Left Inventory Ledger + Right Live Host Inspector */}
+      <div className="ui app nl-reticle" aria-label={t.tabs.devices}>
+        <div className="app__pane app__pane--list">
+          <div className="flex items-center justify-between border-b border-[rgba(239,239,239,0.12)] bg-[#14151a] px-4 py-3 font-mono text-xs text-[#98989e]">
+            <span>
+              {filteredDevices.length} / {devices.length}{" "}
+              {t.history.colDevices.toLowerCase()}
+            </span>
+            <button
+              type="button"
+              onClick={onTriggerScan}
+              disabled={isScanning}
+              className="nl-filter-chip"
+            >
+              {isScanning ? t.header.scanning : t.inventory.runScanBtn}
+            </button>
+          </div>
 
-                return (
-                  <TableRow
-                    key={device.mac}
-                    onClick={() => onSelectDevice(device)}
-                    className="cursor-pointer border-border/50 font-mono text-xs transition-colors hover:bg-primary/5"
-                  >
-                    {/* Status Dot */}
-                    <TableCell className="w-8">
-                      <div className="flex items-center justify-center">
-                        <span
-                          className={`size-2.5 rounded-full ${
-                            isOnline
-                              ? "bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.6)]"
-                              : "bg-muted-foreground/40"
-                          }`}
-                          title={isOnline ? t.common.online : t.common.offline}
-                        />
-                      </div>
-                    </TableCell>
-
-                    {/* Device Name */}
-                    <TableCell>
-                      <div className="flex items-center gap-1.5 font-semibold text-foreground">
-                        <DeviceCategoryIcon
-                          category={device.device_type}
-                          className="size-3.5 shrink-0 text-primary/80"
-                        />
-                        {device.custom_name ? (
-                          <>
-                            <Tag className="size-3 shrink-0 text-primary" />
-                            <span>{device.custom_name}</span>
-                          </>
-                        ) : (
-                          <span>{device.hostname || t.common.unknownHost}</span>
-                        )}
-                        {device.is_self === 1 && (
-                          <Badge
-                            variant="outline"
-                            className="border-primary/40 px-1 py-0 text-[9px] text-primary"
-                          >
-                            {t.common.thisHost}
-                          </Badge>
-                        )}
-                      </div>
-                      {device.custom_name && device.hostname && (
-                        <span className="block truncate text-[10px] text-muted-foreground">
-                          mDNS: {device.hostname}
-                        </span>
-                      )}
-                    </TableCell>
-
-                    {/* IP Address */}
-                    <TableCell>
-                      <span className="font-bold text-foreground">
-                        {device.ip}
-                      </span>
-                    </TableCell>
-
-                    {/* MAC & Vendor */}
-                    <TableCell>
-                      <div className="flex items-center gap-1.5">
-                        <span className="text-muted-foreground">
-                          {device.mac}
-                        </span>
-                        <button
-                          onClick={(e) => copyToClipboard(device.mac, e)}
-                          title={t.inventory.copyMac}
-                          className="text-muted-foreground hover:text-foreground"
-                        >
-                          {copiedMac === device.mac ? (
-                            <Check className="size-3 text-emerald-500" />
-                          ) : (
-                            <Copy className="size-3" />
-                          )}
-                        </button>
-                      </div>
-                      <Badge
-                        variant="secondary"
-                        className="mt-1 max-w-[160px] truncate text-[10px] font-normal"
-                      >
-                        {device.vendor || t.common.genericVendor}
-                      </Badge>
-                    </TableCell>
-
-                    {/* Trust status */}
-                    <TableCell>
-                      {device.is_known ? (
-                        <Badge
-                          variant="outline"
-                          className="gap-1 border-emerald-500/40 text-[10px] text-emerald-500"
-                        >
-                          <ShieldCheck className="size-3" />
-                          {t.common.approved}
-                        </Badge>
-                      ) : (
-                        <Badge
-                          variant="destructive"
-                          className="gap-1 text-[10px]"
-                        >
-                          <ShieldAlert className="size-3" />
-                          {t.common.unknown}
-                        </Badge>
-                      )}
-                    </TableCell>
-
-                    {/* Open ports */}
-                    <TableCell>
-                      {device.open_ports && device.open_ports.length > 0 ? (
-                        <div className="flex flex-wrap items-center gap-1">
-                          <Badge
-                            variant={
-                              riskyPorts && riskyPorts.length > 0
-                                ? "destructive"
-                                : "default"
-                            }
-                            className="px-1.5 py-0 text-[10px]"
-                          >
-                            {device.open_ports.length} {t.inventory.portsSuffix}
-                          </Badge>
-                        </div>
-                      ) : (
-                        <span className="text-[11px] text-muted-foreground/60">
-                          —
-                        </span>
-                      )}
-                    </TableCell>
-
-                    {/* Action */}
-                    <TableCell className="text-right">
-                      <Button
-                        size="xs"
-                        variant="ghost"
-                        onClick={(e) => {
-                          e.stopPropagation()
-                          onSelectDevice(device)
-                        }}
-                        className="gap-1 text-xs text-primary hover:bg-primary/10 hover:text-primary"
-                      >
-                        {t.common.inspect}
-                        <ChevronRight className="size-3" />
-                      </Button>
-                    </TableCell>
-                  </TableRow>
-                )
-              })}
-            </TableBody>
-          </Table>
-        </div>
-      )}
-
-      {/* Cards View */}
-      {viewMode === "cards" && (
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
-          {filteredDevices.map((device) => {
-            const isOnline = device.status === "online"
-            const riskyPorts = device.open_ports?.filter((p) =>
-              RISKY_PORT_NUMBERS.has(p.port)
-            )
-
-            return (
-              <div
-                key={device.mac}
-                onClick={() => onSelectDevice(device)}
-                className="flex cursor-pointer flex-col justify-between gap-3 border border-border/70 bg-card p-4 font-mono transition-all hover:border-primary/40"
-              >
-                <div className="space-y-2">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="flex items-center gap-2">
-                      <span
-                        className={`size-2.5 shrink-0 rounded-full ${
-                          isOnline
-                            ? "bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.6)]"
-                            : "bg-muted-foreground/40"
-                        }`}
-                      />
-                      <h4 className="max-w-[180px] truncate text-sm font-bold text-foreground">
-                        {device.custom_name || device.hostname || device.ip}
-                      </h4>
-                    </div>
-
-                    {device.is_known ? (
-                      <Badge
-                        variant="outline"
-                        className="border-emerald-500/40 text-[10px] text-emerald-500"
-                      >
-                        {t.common.approved}
-                      </Badge>
-                    ) : (
-                      <Badge variant="destructive" className="text-[10px]">
-                        {t.common.unknown}
-                      </Badge>
-                    )}
-                  </div>
-
-                  <div className="space-y-1 text-xs text-muted-foreground">
-                    <div className="flex justify-between">
-                      <span>IP:</span>
-                      <span className="font-bold text-foreground">
-                        {device.ip}
-                      </span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span>MAC:</span>
-                      <span>{device.mac}</span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span>Vendor:</span>
-                      <span className="max-w-[160px] truncate text-foreground">
-                        {device.vendor || t.common.genericVendor}
-                      </span>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="flex items-center justify-between border-t border-border/50 pt-2 text-xs">
-                  {device.open_ports && device.open_ports.length > 0 ? (
-                    <Badge
-                      variant={riskyPorts?.length ? "destructive" : "secondary"}
-                      className="text-[10px]"
-                    >
-                      {device.open_ports.length} {t.inventory.portsOpenSuffix}
-                    </Badge>
-                  ) : (
-                    <span className="text-[10px] text-muted-foreground">
-                      {t.inventory.noPortsScanned}
-                    </span>
-                  )}
-
-                  <Button
-                    size="xs"
-                    variant="ghost"
-                    className="gap-1 text-xs text-primary"
-                  >
-                    {t.common.details} <ChevronRight className="size-3" />
-                  </Button>
-                </div>
+          <div className="nl-pane-scroll">
+            {filteredDevices.length === 0 ? (
+              <div className="p-8 text-center font-mono text-xs text-[#98989e]">
+                <p>{t.inventory.emptyState}</p>
               </div>
-            )
-          })}
-        </div>
-      )}
+            ) : (
+              <ul className="divide-y divide-[rgba(239,239,239,0.08)]">
+                {filteredDevices.map((device) => {
+                  const isSelected = inspectedDevice?.mac === device.mac
+                  const isRisky = device.open_ports?.some((p) =>
+                    RISKY_PORT_NUMBERS.has(p.port)
+                  )
+                  return (
+                    <li
+                      key={device.mac}
+                      className={`border-l-2 transition-colors ${
+                        isSelected
+                          ? "border-l-[#b11226] bg-[#181920]"
+                          : "border-l-transparent hover:bg-[#14151a]"
+                      }`}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => onSelectDevice(device)}
+                        className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left"
+                      >
+                        <div className="flex min-w-0 items-center gap-3">
+                          <span
+                            className={`size-2 shrink-0 ${
+                              device.status === "online"
+                                ? "bg-emerald-400"
+                                : "bg-[#56565c]"
+                            }`}
+                            aria-hidden="true"
+                          />
+                          <DeviceCategoryIcon category={device.device_type} />
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-2">
+                              <span className="truncate font-sans text-sm font-medium text-[#efefef]">
+                                {device.custom_name ||
+                                  device.hostname ||
+                                  device.ip}
+                              </span>
+                              {device.is_self === 1 && (
+                                <span className="nl-status-pill nl-status-pill--ok">
+                                  {t.common.thisHost}
+                                </span>
+                              )}
+                            </div>
+                            <div className="flex items-center gap-2 truncate font-mono text-[11px] text-[#98989e] tabular-nums">
+                              <span>{device.ip}</span>
+                              <span>·</span>
+                              <span>{device.mac}</span>
+                              <span>·</span>
+                              <span className="truncate">
+                                {device.vendor || t.common.genericVendor}
+                              </span>
+                            </div>
+                          </div>
+                        </div>
 
-      {/* Empty State */}
-      {filteredDevices.length === 0 && (
-        <div className="border border-dashed border-border/60 py-12 text-center text-muted-foreground">
-          <HardDrive className="mx-auto mb-2 size-8 opacity-50" />
-          <p className="text-sm font-medium">{t.inventory.emptyState}</p>
-          <Button
-            size="sm"
-            onClick={onTriggerScan}
-            disabled={isScanning}
-            className="mt-3 gap-1.5 text-xs"
-          >
-            <Activity className="size-3.5" />
-            {t.inventory.runScanBtn}
-          </Button>
+                        <div className="flex shrink-0 items-center gap-2">
+                          {device.open_ports &&
+                            device.open_ports.length > 0 && (
+                              <span
+                                className={`nl-status-pill ${
+                                  isRisky ? "nl-status-pill--crit" : ""
+                                }`}
+                              >
+                                {isRisky && (
+                                  <AlertTriangle
+                                    className="size-3"
+                                    aria-hidden="true"
+                                  />
+                                )}
+                                {device.open_ports.length}{" "}
+                                {t.inventory.portsSuffix}
+                              </span>
+                            )}
+                          <span
+                            role="button"
+                            tabIndex={0}
+                            title={t.inventory.copyMac}
+                            aria-label={t.inventory.copyMac}
+                            onClick={(e) => copyToClipboard(device.mac, e)}
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter" || e.key === " ") {
+                                e.preventDefault()
+                                void copyToClipboard(
+                                  device.mac,
+                                  e as unknown as React.MouseEvent
+                                )
+                              }
+                            }}
+                            className="inline-flex size-7 items-center justify-center border border-[rgba(239,239,239,0.12)] text-[#98989e] hover:border-[#efefef]/40 hover:text-[#efefef]"
+                          >
+                            {copiedMac === device.mac ? (
+                              <Check className="size-3 text-emerald-400" />
+                            ) : (
+                              <Copy className="size-3" />
+                            )}
+                          </span>
+                        </div>
+                      </button>
+                    </li>
+                  )
+                })}
+              </ul>
+            )}
+          </div>
         </div>
-      )}
+
+        <div className="app__pane app__pane--open">
+          {inspectedDevice && onOpenModal && (
+            <div className="flex items-center justify-end border-b border-[rgba(239,239,239,0.08)] bg-[#111216] px-4 py-1.5">
+              <button
+                type="button"
+                onClick={() => onOpenModal(inspectedDevice)}
+                className="inline-flex items-center gap-1.5 font-mono text-[11px] text-[#98989e] hover:text-[#efefef]"
+              >
+                <Maximize2 className="size-3" aria-hidden="true" />
+                <span>{t.console.openFullModal}</span>
+              </button>
+            </div>
+          )}
+          <div className="min-h-0 flex-1 overflow-hidden">
+            <HostInspectorPane
+              compact
+              device={inspectedDevice}
+              isAuthenticated={isAuthenticated}
+              onDeviceUpdated={onDeviceUpdated}
+              onDeviceDeleted={onDeviceDeleted}
+            />
+          </div>
+        </div>
+      </div>
     </div>
   )
 }
