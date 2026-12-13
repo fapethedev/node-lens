@@ -32,9 +32,12 @@ export const fr = {
   },
   nav: {
     skip: "Aller au contenu",
+    home: "Aperçu",
+    features: "Architecture",
+    security: "Sécurité",
     console: "Console",
     wifi: "Wi-Fi",
-    telemetry: "Architecture",
+    telemetry: "Télémétrie",
     audit: "Audit",
     history: "Historique",
     groupCore: "Reconnaissance",
@@ -48,7 +51,9 @@ export const fr = {
     megaCardTitle: "Console d'inspection en direct",
     megaCardSub: "40 423 préfixes constructeurs IEEE",
     signIn: "Connexion",
-    adminLink: "Admin",
+    adminLink: "Console Admin",
+    openConsole: "Ouvrir la console",
+    backToSite: "Site vitrine",
   },
   hero: {
     pillDisconnected: "Adaptateur inactif",
@@ -339,6 +344,98 @@ export const fr = {
     optional: "Optionnel",
     installTitle: "Commandes d'installation",
     capsHint: "Capabilities sans root (optionnel) :",
+  },
+  marketing: {
+    badgePill: "Linux local · SQLite WAL · Sans télémétrie cloud",
+    badgeExplore: "Explorer l'architecture",
+    ctaConsole: "Lancer la console",
+    ctaFeatures: "Voir le pipeline technique",
+    ctaSecurity: "Modèle de sécurité local",
+    previewBarLeft: "Pile d'exécution locale",
+    previewBarRight: "ARP · IEEE OUI · nmcli · TCP",
+    previewKeyIface: "Interfaces",
+    previewValIface: "wlan0 / eth0 / CIDR",
+    previewKeyOui: "Base IEEE OUI",
+    previewValOui: "40 423 préfixes",
+    previewKeyStorage: "Persistance",
+    previewValStorage: "SQLite WAL chiffré",
+    previewKeyRuntime: "Exécution",
+    previewValRuntime: "Linux natif",
+    previewNode1Title: "Découverte ARP & noyau",
+    previewNode1Sub: "arp-scan -> nmap -> ip neigh / fping",
+    previewNode1Tag: "MULTI-SOURCING",
+    previewNode2Title: "Sonde TCP & bannières",
+    previewNode2Sub: "Profils quick (12), iot (14), server (14)",
+    previewNode2Tag: "SOCKETS NODE",
+    previewNode3Title: "Contrôle sans fil nmcli",
+    previewNode3Sub: "Scan SSID, profils WPA2/WPA3 et bascule directe",
+    previewNode3Tag: "NETWORKMANAGER",
+    previewNode4Title: "Surveillance & Exports",
+    previewNode4Sub: "Watchdog périodique et rapports CSV / JSON / MD",
+    previewNode4Tag: "AUDIT LOCAL",
+    pillarsHeading: "Trois modules séparés, zéro nuage requis",
+    pillarsSub:
+      "L'interface publique présente l'architecture système pendant que les outils actifs restent isolés sous /dashboard.",
+    pillar1Title: "Pipeline ARP & Bannières TCP",
+    pillar1Desc:
+      "Combine plusieurs moteurs Linux locaux, résout les fabricants hors ligne et capture les bannières de services.",
+    pillar2Title: "Sécurité Zero-Trust Locale",
+    pillar2Desc:
+      "Accès loopback dédié, sessions HMAC-SHA256 HttpOnly, garde CSRF et validation stricte sans shell.",
+    pillar3Title: "Tableau de bord opérationnel",
+    pillar3Desc:
+      "Accédez directement à l'inventaire en direct, au contrôleur Wi-Fi, à l'audit et aux journaux d'export.",
+    featuresTitle: "Architecture de reconnaissance & pipeline TCP",
+    featuresLead:
+      "Chaque balayage orchestre plusieurs outils Linux par repli progressif afin de garantir une détection rapide avec ou sans privilèges étendus.",
+    profilesHeading: "Profils de sonde & hiérarchie d'exécution",
+    profilesSub:
+      "Fallback automatique sur les utilitaires installés localement sans aucune exécution shell.",
+    chainTitle: "Chaîne de repli ARP / Sous-réseau",
+    chainDesc:
+      "1. arp-scan (si disponible) · 2. nmap -sn · 3. ip neigh + balayage parallèle ping/fping.",
+    portProfileTitle: "Profils de ports ciblés",
+    portProfileDesc:
+      "Quick (12 ports courants), IoT & Caméras (14 ports RTSP/MQTT/UPnP) et Serveurs & DB (14 ports SSH/SQL/Redis).",
+    securityHeroTitle: "Sécurité locale sans compromis ni nuage",
+    securityHeroLead:
+      "NodeLens est conçu pour fonctionner strictement sur votre poste Linux : aucune donnée réseau ne quitte l'hôte.",
+    securityHeading: "Contrôles de sécurité appliqués sur la console",
+    securitySub:
+      "Chaque route /api/* et mutation d'administration repose sur des barrières cryptographiques et système explicites.",
+    secCard1Title: "Loopback vs Session LAN",
+    secCard1Desc:
+      "Sur 127.0.0.1 avec LOCAL_NO_AUTH=true, le poste local administre librement. Sur le réseau local, mot de passe PBKDF2-HMAC et cookie HMAC-SHA256 HttpOnly requis.",
+    secCard2Title: "Protection CSRF via proxy.ts",
+    secCard2Desc:
+      "Next.js 16 proxy.ts inspecte Sec-Fetch-Site et compare Origin / Host avant toute requête POST, PUT, PATCH ou DELETE.",
+    secCard3Title: "Exécution sans shell & Regex strictes",
+    secCard3Desc:
+      "Appels binaires via execFile (argv structuré), validation CIDR/IPv4/MAC stricte et en-têtes CSP restrictifs.",
+    secCard4Title: "Privilèges Linux minimaux",
+    secCard4Desc:
+      "Capabilities cap_net_raw ciblées et règles polkit NetworkManager dédiées via deploy/install-permissions.sh.",
+    footerColProduct: "Vitrine",
+    footerColConsole: "Console Admin",
+    footerLede:
+      "Interface vitrine et documentation technique NodeLens pour l'analyse LAN et Wi-Fi sous Linux.",
+  },
+  admin: {
+    workspaceBadge: "CONSOLE ADMIN",
+    overviewKicker: "Espace opérationnel local",
+    overviewTitle: "Inventaire & Sondes en direct",
+    wifiPageTitle: "Gestionnaire Wi-Fi Linux",
+    auditPageTitle: "Audit Cyber & Watchdog",
+    historyPageTitle: "Sessions & Exports locaux",
+    kpiHostIp: "IP Locale",
+    kpiWifi: "Interface active",
+    kpiHosts: "Hôtes en ligne",
+    kpiPorts: "Ports ouverts",
+    kpiAlerts: "Alertes audit",
+    linkInspectWifi: "Gérer le Wi-Fi",
+    linkOpenAudit: "Voir l'audit",
+    footerNote:
+      "Mode console opérationnelle · Données persistées localement dans SQLite WAL.",
   },
 } as const
 

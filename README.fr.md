@@ -34,7 +34,7 @@ cp .env.example .env.local
 pnpm dev
 ```
 
-Ouvrez `http://localhost:3000`. Au premier lancement sans variable `ADMIN_PASSWORD`, l'assistant initial permet de définir le mot de passe administrateur (8 caractères minimum, haché via `scrypt` dans `data/auth.json`).
+Ouvrez `http://localhost:3000` pour consulter les pages vitrines (`/`, `/features`, `/security`), puis accédez à `http://localhost:3000/dashboard` (`/dashboard`, `/dashboard/wifi`, `/dashboard/audit`, `/dashboard/history`) pour ouvrir la console d'administration. Au premier lancement dans la console (sans variable `ADMIN_PASSWORD`), l'assistant initial permet de définir le mot de passe administrateur (8 caractères minimum, haché via `scrypt` dans `data/auth.json`).
 
 ### Droits réseau sans root (optionnel)
 

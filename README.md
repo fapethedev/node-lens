@@ -36,7 +36,7 @@ cp .env.example .env.local
 pnpm dev
 ```
 
-Visit `http://localhost:3000`. On first launch (when `ADMIN_PASSWORD` is unset), the onboarding modal prompts you to configure an administrator password (minimum 8 characters), persisted with `scrypt` hashing in `data/auth.json`.
+Visit `http://localhost:3000` for the promotional overview (`/`, `/features`, `/security`), or open `http://localhost:3000/dashboard` (`/dashboard`, `/dashboard/wifi`, `/dashboard/audit`, `/dashboard/history`) to launch the administrative workbench. On first launch inside the dashboard (when `ADMIN_PASSWORD` is unset), the onboarding modal prompts you to configure an administrator password (minimum 8 characters), persisted with `scrypt` hashing in `data/auth.json`.
 
 ### Optional Rootless Scanning Capabilities
 
