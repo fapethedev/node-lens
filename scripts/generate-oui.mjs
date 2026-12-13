@@ -29,7 +29,7 @@ for (const line of content.split("\n")) {
   }
 }
 
-const outDir = path.join(process.cwd(), "lib", "network", "data")
+const outDir = path.join(process.cwd(), "src", "lib", "network", "data")
 fs.mkdirSync(outDir, { recursive: true })
 const outFile = path.join(outDir, "oui.json")
 fs.writeFileSync(outFile, JSON.stringify(entries))

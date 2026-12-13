@@ -2,7 +2,7 @@ import fs from "node:fs"
 import path from "node:path"
 
 /**
- * Résolution OUI IEEE complète embarquée (lib/network/data/oui.json)
+ * Résolution OUI IEEE complète embarquée (src/lib/network/data/oui.json)
  * avec repli statique minimal et détection des adresses MAC privées / aléatoires.
  */
 
@@ -26,6 +26,7 @@ function loadOuiDatabase(): Map<string, string> {
   const map = new Map<string, string>()
   const jsonPath = path.join(
     process.cwd(),
+    "src",
     "lib",
     "network",
     "data",

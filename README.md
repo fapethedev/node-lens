@@ -48,9 +48,9 @@ sudo bash deploy/install-permissions.sh
 
 ## Security Model
 
-- `child_process.execFile` only (never shell string interpolation) paired with strict Zod input validation (`lib/security/validator.ts`).
+- `child_process.execFile` only (never shell string interpolation) paired with strict Zod input validation (`src/lib/security/validator.ts`).
 - HMAC-SHA256 `HttpOnly` + `SameSite=Strict` admin session cookies, automatic per-install CSPRNG secret (`0600`), and constant-time comparisons.
-- Same-origin CSRF enforcement across `/api/*` via Next.js 16 `proxy.ts` (`Origin` & `Sec-Fetch-Site` checks).
+- Same-origin CSRF enforcement across `/api/*` via Next.js 16 `src/proxy.ts` (`Origin` & `Sec-Fetch-Site` checks).
 - Loopback-restricted `LOCAL_NO_AUTH=true` convenience mode (automatically bypassed on non-loopback `Host` or proxy headers).
 - Strict HTTP security headers configured in `next.config.ts`.
 

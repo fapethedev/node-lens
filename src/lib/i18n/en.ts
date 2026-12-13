@@ -403,9 +403,9 @@ export const en: Dictionary = {
     secCard1Title: "Loopback vs LAN Sessions",
     secCard1Desc:
       "On 127.0.0.1 with LOCAL_NO_AUTH=true, localhost operates directly. Over LAN, PBKDF2-HMAC setup and HttpOnly HMAC-SHA256 cookies are enforced.",
-    secCard2Title: "CSRF Guard in proxy.ts",
+    secCard2Title: "CSRF Guard in src/proxy.ts",
     secCard2Desc:
-      "Next.js 16 proxy.ts validates Sec-Fetch-Site and Origin against Host before forwarding POST, PUT, PATCH, or DELETE requests.",
+      "Next.js 16 src/proxy.ts validates Sec-Fetch-Site and Origin against Host before forwarding POST, PUT, PATCH, or DELETE requests.",
     secCard3Title: "Shell-Free Calls & Strict Regex",
     secCard3Desc:
       "Executes binaries via structured execFile argv lists alongside strict IPv4/CIDR/MAC validation and hardened CSP headers.",
@@ -433,5 +433,17 @@ export const en: Dictionary = {
     linkOpenAudit: "Inspect audit",
     footerNote:
       "Operational console mode · All telemetry persisted locally in SQLite WAL.",
+  },
+  resilience: {
+    notFoundCode: "404 // ROUTE NOT FOUND",
+    notFoundTitle: "Requested endpoint does not exist",
+    notFoundDesc:
+      "This route is unavailable or was moved between the promotional site and admin console.",
+    backHome: "Return to Overview",
+    backConsole: "Launch Console",
+    adminErrorKicker: "CONSOLE RUNTIME ERROR",
+    adminErrorTitle: "The admin workbench hit an unexpected interruption",
+    adminErrorRetry: "Retry segment",
+    loadingLabel: "Initializing local console...",
   },
 }

@@ -16,7 +16,7 @@ cp .env.example .env.local
 pnpm dev
 ```
 
-Open `http://localhost:3000`. On first launch without `ADMIN_PASSWORD`, the onboarding dialog prompts you to create your local admin password.
+Open `http://localhost:3000` for the showcase pages, or `http://localhost:3000/dashboard` for the admin console. On first launch without `ADMIN_PASSWORD`, the onboarding dialog inside `/dashboard` prompts you to create your local admin password.
 
 ## Verification Checklist
 
@@ -35,4 +35,4 @@ pnpm build
 - Branch off `develop` using focused feature/fix branches (`feat/...`, `fix/...`, `test/...`, `docs/...`).
 - Follow **Conventional Commits** (`<type>(<scope>): <description>`, imperative present tense, under 72 characters).
 - Never commit `data/`, `.env.local`, or SQLite databases.
-- Prefer `execFile` over `exec`, validate inputs with Zod (`lib/security/validator.ts`), and keep UI text localized in both `lib/i18n/en.ts` and `lib/i18n/fr.ts`.
+- Prefer `execFile` over `exec`, validate inputs with Zod (`src/lib/security/validator.ts`), and keep UI text localized in both `src/lib/i18n/en.ts` and `src/lib/i18n/fr.ts`.
