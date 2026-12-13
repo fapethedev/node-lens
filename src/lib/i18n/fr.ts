@@ -406,9 +406,9 @@ export const fr = {
     secCard1Title: "Loopback vs Session LAN",
     secCard1Desc:
       "Sur 127.0.0.1 avec LOCAL_NO_AUTH=true, le poste local administre librement. Sur le réseau local, mot de passe PBKDF2-HMAC et cookie HMAC-SHA256 HttpOnly requis.",
-    secCard2Title: "Protection CSRF via proxy.ts",
+    secCard2Title: "Protection CSRF via src/proxy.ts",
     secCard2Desc:
-      "Next.js 16 proxy.ts inspecte Sec-Fetch-Site et compare Origin / Host avant toute requête POST, PUT, PATCH ou DELETE.",
+      "Next.js 16 src/proxy.ts inspecte Sec-Fetch-Site et compare Origin / Host avant toute requête POST, PUT, PATCH ou DELETE.",
     secCard3Title: "Exécution sans shell & Regex strictes",
     secCard3Desc:
       "Appels binaires via execFile (argv structuré), validation CIDR/IPv4/MAC stricte et en-têtes CSP restrictifs.",
@@ -436,6 +436,18 @@ export const fr = {
     linkOpenAudit: "Voir l'audit",
     footerNote:
       "Mode console opérationnelle · Données persistées localement dans SQLite WAL.",
+  },
+  resilience: {
+    notFoundCode: "404 // SEGMENT INTROUVABLE",
+    notFoundTitle: "Route réseau inconnue",
+    notFoundDesc:
+      "La page demandée n'existe pas ou a été déplacée lors de la séparation vitrine / console.",
+    backHome: "Retour à l'accueil",
+    backConsole: "Ouvrir la console",
+    adminErrorKicker: "ERREUR D'EXÉCUTION CONSOLE",
+    adminErrorTitle: "Le segment admin a rencontré une interruption",
+    adminErrorRetry: "Réessayer le segment",
+    loadingLabel: "Chargement du poste opérationnel...",
   },
 } as const
 
