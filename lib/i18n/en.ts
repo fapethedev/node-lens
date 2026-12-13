@@ -34,9 +34,12 @@ export const en: Dictionary = {
   },
   nav: {
     skip: "Skip to content",
+    home: "Overview",
+    features: "Architecture",
+    security: "Security",
     console: "Console",
     wifi: "Wi-Fi",
-    telemetry: "Architecture",
+    telemetry: "Telemetry",
     audit: "Audit",
     history: "History",
     groupCore: "Reconnaissance",
@@ -50,7 +53,9 @@ export const en: Dictionary = {
     megaCardTitle: "Live inspection console",
     megaCardSub: "40,423 offline IEEE vendor prefixes",
     signIn: "Sign in",
-    adminLink: "Admin",
+    adminLink: "Admin Console",
+    openConsole: "Open Console",
+    backToSite: "Public Site",
   },
   hero: {
     pillDisconnected: "Adapter idle",
@@ -336,5 +341,97 @@ export const en: Dictionary = {
     optional: "Optional",
     installTitle: "Install Commands",
     capsHint: "Rootless capabilities (optional):",
+  },
+  marketing: {
+    badgePill: "Local Linux · SQLite WAL · Zero cloud telemetry",
+    badgeExplore: "Explore architecture",
+    ctaConsole: "Launch Console",
+    ctaFeatures: "Inspect technical pipeline",
+    ctaSecurity: "Local security model",
+    previewBarLeft: "Local Execution Stack",
+    previewBarRight: "ARP · IEEE OUI · nmcli · TCP",
+    previewKeyIface: "Interfaces",
+    previewValIface: "wlan0 / eth0 / CIDR",
+    previewKeyOui: "IEEE OUI DB",
+    previewValOui: "40,423 prefixes",
+    previewKeyStorage: "Persistence",
+    previewValStorage: "SQLite WAL",
+    previewKeyRuntime: "Runtime",
+    previewValRuntime: "Native Linux",
+    previewNode1Title: "Kernel & ARP Discovery",
+    previewNode1Sub: "arp-scan -> nmap -> ip neigh / fping",
+    previewNode1Tag: "MULTI-ENGINE",
+    previewNode2Title: "TCP Banner Probing",
+    previewNode2Sub: "Targeted quick (12), iot (14), and server (14) profiles",
+    previewNode2Tag: "NODE SOCKETS",
+    previewNode3Title: "Wireless Adapter Control",
+    previewNode3Sub: "SSID sweep, WPA2/WPA3 credentials, and nmcli switch",
+    previewNode3Tag: "NETWORKMANAGER",
+    previewNode4Title: "Audit & Offline Exports",
+    previewNode4Sub: "Periodic watchdog alerts and CSV / JSON / MD reports",
+    previewNode4Tag: "LOCAL AUDIT",
+    pillarsHeading: "Two separated spaces, zero external cloud",
+    pillarsSub:
+      "Public documentation and protocol architecture stay isolated on marketing routes while active scanning lives inside /dashboard.",
+    pillar1Title: "ARP & TCP Telemetry Pipeline",
+    pillar1Desc:
+      "Chains native Linux discovery utilities, matches IEEE vendors offline, and collects live service banners.",
+    pillar2Title: "Local Zero-Trust Model",
+    pillar2Desc:
+      "Loopback bypass controls, HMAC-SHA256 HttpOnly sessions, proxy CSRF verification, and shell-free argv calls.",
+    pillar3Title: "Operational Admin Workbench",
+    pillar3Desc:
+      "Jump directly into the live device console, Wi-Fi matrix, cyber risk audit, and session history exports.",
+    featuresTitle: "Discovery architecture & TCP telemetry",
+    featuresLead:
+      "Each subnet sweep orchestrates Linux tools via progressive fallbacks to guarantee host detection with or without elevated capabilities.",
+    profilesHeading: "Socket profiles & execution hierarchy",
+    profilesSub:
+      "Deterministic fallbacks over local Linux utilities with zero shell string interpolation.",
+    chainTitle: "ARP / Subnet Fallback Chain",
+    chainDesc:
+      "1. arp-scan (when permitted) · 2. nmap -sn · 3. ip neigh + parallel ping/fping sweeps.",
+    portProfileTitle: "Targeted Port Profiles",
+    portProfileDesc:
+      "Quick (12 common services), IoT & Cameras (14 RTSP/MQTT/UPnP ports), and Servers & DB (14 SSH/SQL/Redis ports).",
+    securityHeroTitle: "Local network defense without cloud brokers",
+    securityHeroLead:
+      "NodeLens runs strictly on your Linux host: topology records, Wi-Fi profiles, and credentials never leave localhost.",
+    securityHeading: "Security boundaries enforced across the console",
+    securitySub:
+      "Every /api/* handler and mutating admin action enforces explicit cryptographic and OS-level guards.",
+    secCard1Title: "Loopback vs LAN Sessions",
+    secCard1Desc:
+      "On 127.0.0.1 with LOCAL_NO_AUTH=true, localhost operates directly. Over LAN, PBKDF2-HMAC setup and HttpOnly HMAC-SHA256 cookies are enforced.",
+    secCard2Title: "CSRF Guard in proxy.ts",
+    secCard2Desc:
+      "Next.js 16 proxy.ts validates Sec-Fetch-Site and Origin against Host before forwarding POST, PUT, PATCH, or DELETE requests.",
+    secCard3Title: "Shell-Free Calls & Strict Regex",
+    secCard3Desc:
+      "Executes binaries via structured execFile argv lists alongside strict IPv4/CIDR/MAC validation and hardened CSP headers.",
+    secCard4Title: "Minimal Linux Capabilities",
+    secCard4Desc:
+      "Scoped cap_net_raw binary capabilities and NetworkManager polkit rules provisioned via deploy/install-permissions.sh.",
+    footerColProduct: "Showcase",
+    footerColConsole: "Admin Console",
+    footerLede:
+      "NodeLens promotional overview and technical documentation for Linux Wi-Fi and LAN reconnaissance.",
+  },
+  admin: {
+    workspaceBadge: "ADMIN CONSOLE",
+    overviewKicker: "Local operational workspace",
+    overviewTitle: "Live Inventory & Subnet Console",
+    wifiPageTitle: "Linux Wi-Fi Adapter Control",
+    auditPageTitle: "Cyber Audit & Watchdog",
+    historyPageTitle: "Scan Sessions & Reports",
+    kpiHostIp: "Host IP",
+    kpiWifi: "Active Link",
+    kpiHosts: "Online Hosts",
+    kpiPorts: "Open Ports",
+    kpiAlerts: "Audit Alerts",
+    linkInspectWifi: "Manage Wi-Fi",
+    linkOpenAudit: "Inspect audit",
+    footerNote:
+      "Operational console mode · All telemetry persisted locally in SQLite WAL.",
   },
 }
